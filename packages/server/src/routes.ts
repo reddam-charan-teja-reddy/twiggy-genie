@@ -664,12 +664,15 @@ export function createApiRouter(deps: RoutesDeps): Router {
     originGuard,
     handleRoute(async (req, res, traceId) => {
       const { actor } = await requireSessionAuth(req, true);
-      const decision = genieLimiter.consume(`owner:${actor.owner}`);
+      const turn = parseSchemaInput(TurnSchema, req.body);
+      // Keep repeated edits from spending the allowance for checkout approvals.
+      const lane = 'text' in turn.input ? 'text'
+        : ['SELECT', 'EDIT'].includes(turn.input.action) ? 'cart' : 'order';
+      const decision = genieLimiter.consume(`owner:${actor.owner}:${lane}`);
       if (!decision.allowed) {
         sendRateLimitResponse(res, decision.retryAfterSec, traceId, logger);
         return;
       }
-      const turn = parseSchemaInput(TurnSchema, req.body);
 
       let streamStarted = false;
       let streamedAny = false;

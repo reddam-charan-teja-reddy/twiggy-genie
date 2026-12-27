@@ -17,7 +17,9 @@ No API contract (`v1.json`), SQL schema, or vendor-neutral architecture diagram 
 
 - **Canonical Service URL:** `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (alternate deterministic URL: `https://twiggy-genie-983951176609.asia-southeast1.run.app`; `PUBLIC_ORIGIN` and `MCP_ORIGIN` cover both origins and reject untrusted origins with `403`).
 - **Region & Scaling:** `asia-southeast1`, `--no-invoker-iam-check`, `--min-instances=0`, `--max-instances=1`, `--cpu=1`, `--memory=512Mi`, `--port=3000`.
-- **Verified Revision & Image:** `twiggy-genie-00008-9m4` (`100%` traffic) running `asia-southeast1-docker.pkg.dev/project-0e1550ca-a541-4456-b73/cloud-run-source-deploy/twiggy-genie@sha256:54adcb245f57c8a2d0760f1cb4a5880b2c2d57a97ebd63c8f759a3fd0af64927` built from `Dockerfile` via `.gcloudignore` (excludes `.env`, `.git`, `node_modules/`, `dist/`, `tests/`).
+- **Active revision** `twiggy-genie-00012-gr7` at 100% traffic. Digest `sha256:715a09cf7f3fb51bfaf24bcd7d92a34f9d20ecc5cadd6bb629269dfc2e9ae2a5`. Same staged source deployment procedure as R1 below. Previous revision 00011-b2d has the browser fixes but lacks literal query normalization. Roll back to 00010-jvw for the pre-browser version. No migration or secrets changed.
+- **Historical R1 revision** `twiggy-genie-00010-jvw` at 100% traffic, image digest `sha256:af4483d88bbb84c02b4179d86f44b17e24dc01f65d1b53e0583b29d5cbbf336c`. Staged via `gcloud run deploy twiggy-genie --source=. --region=asia-southeast1 --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --no-traffic`, checked readiness, then routed 100% with `run services update-traffic`. The intermediate build 00009-pn9 never served traffic. No credentials, migrations, scaling or model changes. Rollback target 00008-9m4.
+- **Previous revision & image:** `twiggy-genie-00008-9m4` (previously `100%` traffic) running `asia-southeast1-docker.pkg.dev/project-0e1550ca-a541-4456-b73/cloud-run-source-deploy/twiggy-genie@sha256:54adcb245f57c8a2d0760f1cb4a5880b2c2d57a97ebd63c8f759a3fd0af64927` built from `Dockerfile` via `.gcloudignore` (excludes `.env`, `.git`, `node_modules/`, `dist/`, `tests/`).
 - **Verified Remote Checks:**
   - `GET /` → `200 text/html` (built React UI).
   - `POST /api/eval/token` → `200`, `Cache-Control: no-store`; `Origin` guard returns `200` on allowed origins and `403` on `https://evil.example.com`.
@@ -70,7 +72,7 @@ All three live drivers (`LIVE-DB`, `LIVE-MCP`, `LIVE-GEMINI`) execute against Ne
 
 ```powershell
 gcloud run revisions list --service=twiggy-genie --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --region=asia-southeast1 --limit=10 --quiet
-gcloud run services update-traffic twiggy-genie --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --region=asia-southeast1 --to-revisions=twiggy-genie-00007-b98=100 --quiet
+gcloud run services update-traffic twiggy-genie --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --region=asia-southeast1 --to-revisions=twiggy-genie-00010-jvw=100 --quiet
 ```
 
 3. Re-run `LIVE-MCP` (`tests/system/live-drivers.test.ts -t "LIVE-MCP"`), `GET /`, `Origin` negative control (`403`), and order SSE verification before resuming evaluation.

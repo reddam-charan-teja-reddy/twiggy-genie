@@ -59,6 +59,7 @@ export interface DisplayedOptionRef {
 
 interface StoredConversationRefs {
   displayedOptions?: DisplayedOptionRef[];
+  optionQuantity?: number;
   lastRestaurantId?: string;
   pendingSwap?: {
     oldDishId: string;
@@ -1248,6 +1249,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
               });
               terminalStatus = 'waiting';
             } else {
+              const quantity = refs.optionQuantity ?? 1;
               const taskCtx = (conv.taskContext ?? {}) as Task;
               const currentCart = await mcp.viewCart();
               if (
@@ -1258,7 +1260,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                 await updateConversationRefsAndTask(
                   {
                     ...refs,
-                    pendingSwitch: { dishId: found.dish.dish_id, quantity: 1 }
+                    pendingSwitch: { dishId: found.dish.dish_id, quantity }
                   },
                   taskCtx,
                   { pendingKind: 'SWITCH_CONFIRM' }
@@ -1273,7 +1275,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
               } else {
                 const updatedCart = await mcp.addToCart({
                   dish_id: found.dish.dish_id,
-                  quantity: 1,
+                  quantity,
                   ...(currentCart.ref ? { expected: currentCart.ref } : {}),
                   ...(!currentCart.ref && Object.keys(taskCtx).length > 0 ? { task: taskCtx } : {}),
                   request_id: `genie-sel-${turn.id}`
@@ -1281,7 +1283,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                 pushEvent({ type: 'cart', payload: { cart: updatedCart } });
                 pushEvent({
                   type: 'text_delta',
-                  payload: { text: `Added ${found.dish.name} (₹${found.dish.price}) to your cart.` }
+                  payload: { text: `Added ${quantity} × ${found.dish.name} (₹${found.dish.price * quantity}) to your cart.` }
                 });
                 terminalStatus = 'complete';
               }
@@ -1295,7 +1297,9 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
               if (conv.currentQuestionId !== null) {
                 challengeSlots.delete(conv.currentQuestionId);
               }
-              await updateConversationRefsAndTask(refs, nextTask, {
+              const ended = inp.payload.action === 'ABANDON';
+              if (ended) pushEvent({ type: 'options', payload: { items: [] } });
+              await updateConversationRefsAndTask(ended ? {} : refs, nextTask, {
                 currentQuestionId: null,
                 pendingKind: null,
                 pendingPreviewId: null,
@@ -1467,10 +1471,25 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
               proposal = fb.proposal;
             }
 
+            // A dietary requirement and meal type suffice to show choices. Do
+            // not turn an ambiguous follow-up into a cart mutation.
+            if (proposal.intent === 'CLARIFY' && !cartNow.lines.length && !refs.displayedOptions?.length &&
+                analysis.detectedTask.diet && /\b(?:breakfast|lunch|dinner|meal|food|khana)\b/i.test(userText)) {
+              const candidate = (await fallbackInterpreter.interpret(modelCtx)).proposal;
+              if (candidate.intent === 'DISCOVER') proposal = candidate;
+            }
+
+            // Reject model price caps copied from an ETA-only request.
+            if (analysis.detectedTask.max_eta !== undefined && analysis.detectedTask.max_total === undefined &&
+                (proposal.criteria?.max_price !== undefined || proposal.restrictions?.max_total !== undefined) &&
+                !/₹|\b(?:rs|inr|rupees?|budget)\b/i.test(userText)) {
+              proposal = (await fallbackInterpreter.interpret(modelCtx)).proposal;
+            }
+
             // Merge deterministic constraints so model omissions never weaken safety
             const mergedTask = mergeTasks(
-              mergeTasks(existingTask, analysis.detectedTask),
-              proposal.restrictions
+              mergeTasks(existingTask, proposal.restrictions),
+              analysis.detectedTask
             );
 
             // Persist new task constraints onto active cart if cart exists and constraints tightened
@@ -1580,6 +1599,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                   {
                     ...refs,
                     displayedOptions: newOptions,
+                    optionQuantity: analysis.detectedQuantity ?? proposal.quantity ?? 1,
                     ...(newOptions[0]
                       ? { lastRestaurantId: newOptions[0].restaurant.restaurant_id }
                       : {})
@@ -1588,8 +1608,9 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                 );
 
                 if (newOptions.length === 0) {
+                  if (refs.displayedOptions?.length) pushEvent({ type: 'options', payload: { items: [] } });
                   const allergenConflict = detectQueryAllergenConflict(
-                    proposal.criteria?.query ?? userText,
+                    userText,
                     profile.allergens,
                     mergedTask.exclude_allergens
                   );
@@ -1611,7 +1632,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                     }
                     if (altOptions.length > 0) {
                       await updateConversationRefsAndTask(
-                        { ...refs, displayedOptions: altOptions },
+                        { ...refs, optionQuantity: analysis.detectedQuantity ?? 1, displayedOptions: altOptions },
                         mergedTask
                       );
                       pushEvent({ type: 'options', payload: { items: altOptions } });
@@ -1626,7 +1647,9 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                     pushEvent({
                       type: 'text_delta',
                       payload: {
-                        text: `No matching dishes were found in ${profile.city} for those filters. You can relax your budget, ETA, or query and try again.`
+                        text: analysis.detectedTask.exclude_allergens?.length
+                          ? `No matching dishes meet your filters. I won’t suggest dishes containing ${analysis.detectedTask.exclude_allergens.join(', ')}. Would you like other options with the same restrictions?`
+                          : `No matching dishes were found in ${profile.city} for those filters. You can relax your budget, ETA, or query and try again.`
                       }
                     });
                   }
@@ -1674,6 +1697,8 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                 }
 
                 if (!restaurantId) {
+                  await updateConversationRefsAndTask({ ...refs, displayedOptions: [] }, mergedTask);
+                  if (refs.displayedOptions?.length) pushEvent({ type: 'options', payload: { items: [] } });
                   pushEvent({
                     type: 'text_delta',
                     payload: {
@@ -1700,12 +1725,14 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                   {
                     ...refs,
                     displayedOptions: newOptions,
+                    optionQuantity: analysis.detectedQuantity ?? proposal.quantity ?? 1,
                     lastRestaurantId: menuOut.restaurant.restaurant_id
                   },
                   mergedTask
                 );
 
                 if (newOptions.length === 0) {
+                  if (refs.displayedOptions?.length) pushEvent({ type: 'options', payload: { items: [] } });
                   pushEvent({
                     type: 'text_delta',
                     payload: {
@@ -1734,7 +1761,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                     (o) => o.option_id === proposal.option_id
                   );
                 }
-                const qty = proposal.quantity ?? 1;
+                const qty = analysis.detectedQuantity ?? proposal.quantity ?? (chosenOption ? refs.optionQuantity : undefined) ?? 1;
 
                 if (!chosenOption && proposal.target) {
                   if (/^D\d{4}$/i.test(proposal.target.trim())) {
@@ -1794,6 +1821,8 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                       }
                     }
                     if (candidates.length === 0) {
+                      await updateConversationRefsAndTask({ ...refs, displayedOptions: [] }, mergedTask);
+                      if (refs.displayedOptions?.length) pushEvent({ type: 'options', payload: { items: [] } });
                       const allergenConflict = detectQueryAllergenConflict(
                         proposal.target,
                         profile.allergens,
@@ -1817,7 +1846,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                         }
                         if (altOptions.length > 0) {
                           await updateConversationRefsAndTask(
-                            { ...refs, displayedOptions: altOptions },
+                            { ...refs, optionQuantity: analysis.detectedQuantity ?? 1, displayedOptions: altOptions },
                             mergedTask
                           );
                           pushEvent({ type: 'options', payload: { items: altOptions } });
@@ -1848,7 +1877,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                         .map((o, idx) => `${idx + 1}. ${o.dish.name} (${o.dish.dish_id}, ₹${o.dish.price}, ${o.restaurant.name})`)
                         .join('; ');
                       await updateConversationRefsAndTask(
-                        { ...refs, displayedOptions: sliced },
+                        { ...refs, optionQuantity: qty, displayedOptions: sliced },
                         mergedTask
                       );
                       pushEvent({ type: 'options', payload: { items: sliced } });

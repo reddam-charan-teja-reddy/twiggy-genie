@@ -1,5 +1,7 @@
 # Twiggy Genie project roadmap
 
+**[R1 post-release correction](baselines/R1.md) on d1a5c46.** Phase 12 remains closed. See [WORK](WORK.md#r1-correction-baseline-on-f003--d1a5c46) for M4 and M6 scope. Offline and browser regressions passed. Cloud Run 00012-gr7 serves 100%. 156 offline and 18 browser tests passed. See README for live measurements. The owner stopped independent judging after 00010-jvw. No later score exists. Older entries below are historical. No topology, contract or diagram changes.
+
 Build a food ordering service that works through Genie and external MCP clients. Prioritise the 100 base points and demonstrate working bonus features worth up to 30 more. The brief gives no per-feature bonus allocation.
 
 ## Progress and deliverables

@@ -107,7 +107,9 @@ export function applyOrderSseEvent(
   evt: OrderEvent
 ): TrackedOrderState {
   if (evt.event === 'snapshot') {
-    const existingHistory = current?.history ?? [];
+    const sameOrder = current && current.order.order_id === evt.data.order_id;
+    if (sameOrder && current.order.seq > evt.data.seq) return current;
+    const existingHistory = sameOrder ? current.history : [];
     const hasSeq = existingHistory.some((h) => h.seq === evt.data.seq);
     const nextHistory = hasSeq
       ? existingHistory
@@ -121,6 +123,7 @@ export function applyOrderSseEvent(
     };
   }
 
+  if (current && evt.data.order_id !== current.order.order_id) return current;
   if (!current || evt.data.seq <= current.order.seq) {
     return (
       current ?? {
@@ -235,6 +238,12 @@ export function applyTurnEvents(
         break;
       }
       case 'order': {
+        // Tracking and cancellation also emit order events. Only retire the quoted cart.
+        if (evt.payload.order.status === 'PLACED' && pendingQuestion &&
+            cart?.ref && cart.ref.cart_id === pendingQuestion.quote.cart.ref?.cart_id &&
+            cart.ref.cart_rev === pendingQuestion.quote.cart.ref.cart_rev) {
+          cart = null;
+        }
         pendingQuestion = null;
         displayedQuestionId = null;
         checkoutState = 'PLACED';

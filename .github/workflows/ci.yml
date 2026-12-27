@@ -38,7 +38,7 @@ jobs:
       - name: Build server and web bundle
         run: npm run build
       - name: Run offline test suites
-        run: npx vitest run tests/harness tests/workstreams tests/contract tests/safety tests/integration tests/system/conversation-matrix.test.ts tests/system/mcp-adversarial-matrix.test.ts tests/system/harden-security-perf.test.ts tests/system/extras-scope.test.ts
+        run: npm test
       - name: Install Playwright Chromium & run browser suite
         if: matrix.node-version == '26.15.1'
         run: |

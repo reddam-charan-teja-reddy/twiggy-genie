@@ -105,10 +105,14 @@ test.describe('EXTRAS · BONUS-01 Hinglish Live Browser E2E & UX.md §5 Secondar
       if (await cartSummaryDialog.isVisible()) {
         await cartSummaryDialog.getByRole('button', { name: 'Close' }).click();
       }
+      const offers = chatRegion.getByText(/Found \d+ option/i);
+      const previousOffers = await offers.count();
       await composer.fill('₹300 se kam');
       await sendBtn.click();
       await expect(chatRegion.getByText(/Found \d+ option/i).last()).toBeVisible({ timeout: 10000 });
+      await expect(offers).toHaveCount(previousOffers + 1);
       const under300Cards = page.locator('.option-card');
+      await expect(under300Cards.first()).toBeVisible();
       const under300Count = await under300Cards.count();
       expect(under300Count).toBeGreaterThan(0);
       for (let i = 0; i < under300Count; i += 1) {

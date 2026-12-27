@@ -184,6 +184,7 @@ export function App(): React.ReactElement {
       trackedOrderId,
       (evt) => {
         setUiState((prev) => {
+          if (prev.trackedOrder?.order.order_id !== trackedOrderId || evt.data.order_id !== trackedOrderId) return prev;
           const nextTracked = applyOrderSseEvent(prev.trackedOrder, evt);
           return { ...prev, trackedOrder: nextTracked };
         });
@@ -503,7 +504,18 @@ export function App(): React.ReactElement {
           </div>
         )}
         {!cart || cart.lines.length === 0 ? (
-          <p>Your cart is empty. Search for a dish in chat to get started.</p>
+          <>
+            <p>Your cart is empty. Search for a dish in chat to get started.</p>
+            {cart?.ref && (
+              <>
+                <p>Clear keeps your current filters. Start a new order to reset them.</p>
+                <button type="button" className="btn" disabled={busy} onClick={() => {
+                  if (!cart.ref || !window.confirm('End this task and remove its filters? Your saved diet, allergies and budget will still apply.')) return;
+                  void runTurn({ action: 'EDIT', payload: { action: 'ABANDON', expected: cart.ref, end_task_confirmed: true } });
+                }}>Start new order</button>
+              </>
+            )}
+          </>
         ) : (
           <div>
             {cart.restaurant && <p><strong>{cart.restaurant.name}</strong> ({cart.restaurant.city})</p>}
@@ -994,7 +1006,7 @@ export function App(): React.ReactElement {
 
           {uiState.options.length > 0 && (
             <div className="options-list" aria-label="Dish options">
-              {uiState.options.map((opt) => (
+              {!busy && uiState.options.map((opt) => (
                 <article key={opt.option_id} className="option-card">
                   <div className="option-header">
                     <span>

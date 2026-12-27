@@ -1,5 +1,7 @@
 # Resume Twiggy Genie in a fresh chat
 
+**[R1 post-release correction](baselines/R1.md) on d1a5c46.** Phase 12 remains closed. See [WORK](WORK.md#r1-correction-baseline-on-f003--d1a5c46) for M4 and M6 scope. Offline and browser regressions passed. Cloud Run 00012-gr7 serves 100%. 156 offline and 18 browser tests passed. See README for live measurements. The owner stopped independent judging after 00010-jvw. No later score exists. Older entries below are historical. No topology, contract or diagram changes.
+
 ## Instructions from the project owner
 
 Work collaboratively in phases. Maximise rubric coverage, production quality, usability, correctness and realism. The owner expects later development in a separate chat that cannot see prior discussion. Preserve reasoning, rejected options, edge cases, test inputs, evidence and unknowns in files. Summaries alone are insufficient. Do not demand prior chat history, assume paid access or invent missing decisions.

@@ -402,6 +402,7 @@ describe('TGENIE · Controller state machine, question binding, private challeng
 
   it('GoogleModelInterpreter disables implicit provider retries (maxRetries: 0) and sets an AbortSignal', async () => {
     const capturedCalls: Array<Record<string, unknown>> = [];
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
     vi.doMock('ai', () => ({
       generateText: async (args: Record<string, unknown>) => {
         capturedCalls.push(args);
@@ -435,11 +436,38 @@ describe('TGENIE · Controller state machine, question binding, private challeng
       });
 
       expect(capturedCalls).toHaveLength(1);
+      const output = capturedCalls[0]?.output as { schema: { safeParse(value: unknown): { success: boolean } } };
+      expect(output.schema.safeParse({ intent: 'DISCOVER', criteria: { query: 'dosa' } }).success).toBe(false);
+      expect(timeout).toHaveBeenCalledWith(8000);
       expect(capturedCalls[0]?.maxRetries).toBe(0);
       expect(capturedCalls[0]?.abortSignal).toBeInstanceOf(AbortSignal);
     } finally {
+      timeout.mockRestore();
       vi.doUnmock('ai');
       vi.doUnmock('@ai-sdk/google');
+    }
+  });
+
+  it('offers eligible choices when the model over-clarifies a diet-specific meal request', async () => {
+    const model = new FakeModelInterpreter();
+    model.enqueueProposal({ intent: 'CLARIFY', source_spans: ['light jain lunch'] });
+    const custom = createApplication({ clock, modelInterpreter: model });
+    await custom.seedCatalogueFromDataset();
+    try {
+      const { token } = await custom.identityService.issueEvaluation({
+        diet: 'jain', city: 'Mumbai', allergens: [], budget: 500
+      });
+      const actor = await custom.identityService.authenticateBearer(token);
+      const conv = await custom.ports.genie.createConversation(actor);
+      const events = await custom.ports.genie.submitTurn(actor, conv.conversation_id, {
+        client_turn_key: 'meal-discovery', input: { text: 'get me a light jain lunch' }
+      });
+      const options = events.find(e => e.type === 'options')?.payload.items ?? [];
+      expect(options.length).toBeGreaterThan(0);
+      expect(options.every(o => o.dish.jain_friendly)).toBe(true);
+      expect(events.some(e => e.type === 'cart' || e.type === 'order')).toBe(false);
+    } finally {
+      await custom.close();
     }
   });
 

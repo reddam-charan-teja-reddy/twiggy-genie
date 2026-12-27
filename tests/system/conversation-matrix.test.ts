@@ -69,6 +69,45 @@ describe('TSYSTEM · Conversation Matrix (C01–C30)', () => {
       .join(' ');
   }
 
+  it('separates strict delivery times from money', async () => {
+    const { actor, conversationId } = await onboardGenieUser({ subject: 'time-only', diet: 'veg', city: 'Bengaluru' });
+    const events = await app.ports.genie.submitTurn(actor, conversationId, {
+      client_turn_key: 'time', input: { text: 'Show me vegetarian dishes that arrive in under 30 minutes' }
+    });
+    const items = events.find(e => e.type === 'options')?.payload.items ?? [];
+    expect(items.some(o => o.dish.price > 30)).toBe(true);
+    const empty = await app.ports.genie.submitTurn(actor, conversationId, {
+      client_turn_key: 'empty', input: { text: 'vegetarian dishes under 1' }
+    });
+    expect(empty.find(e => e.type === 'options')?.payload.items).toEqual([]);
+    expect(items.every(o => o.dish.eta_minutes !== null && o.dish.eta_minutes < 30)).toBe(true);
+  });
+
+  it('preserves a requested quantity through discovery and selection', async () => {
+    const { actor, conversationId } = await onboardGenieUser({ subject: 'two-meals', diet: 'nonveg', city: 'Mumbai' });
+    const search = await app.ports.genie.submitTurn(actor, conversationId, {
+      client_turn_key: 'two', input: { text: 'chicken biryani for two' }
+    });
+    const option = search.find(e => e.type === 'options')!.payload.items[0]!;
+    const selected = await app.ports.genie.submitTurn(actor, conversationId, {
+      client_turn_key: 'select', input: { action: 'SELECT', payload: { option_id: option.option_id } }
+    });
+    expect(selected.find(e => e.type === 'cart')?.payload.cart.lines[0]?.quantity).toBe(2);
+  });
+
+  it('keeps egg as a requested ingredient when egg is not excluded', async () => {
+    const { actor, conversationId } = await onboardGenieUser({
+      subject: 'egg-search', city: 'Chennai', diet: 'eggetarian', allergens: ['shellfish', 'peanut'],
+      address: { label: 'Test desk', lat: 13.0012, lng: 80.2565 }
+    });
+    const events = await app.ports.genie.submitTurn(actor, conversationId, {
+      client_turn_key: 'egg-request', input: { text: 'egg dish under 400' }
+    });
+    const items = events.find(e => e.type === 'options')?.payload.items ?? [];
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every(o => /egg/i.test(o.dish.name) && o.dish.price < 400)).toBe(true);
+  });
+
   it('C01, C02, C03, C04, C05, C06: Case 1 filters, vague clarification, referent disambiguation & ranked option pinning', async () => {
     // C01: Case 1 with agreed simulated coordinates -> price, spice, ETA, veg, peanut apply to same dish
     const c01User = await onboardGenieUser({

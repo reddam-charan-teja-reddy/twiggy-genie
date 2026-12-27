@@ -188,5 +188,16 @@ describe('TWEB · Pure UI state reduction, approval copy, DISPLAYED gating & SSE
     });
     expect(tracked?.order.status).toBe('ACCEPTED');
     expect(tracked?.history).toHaveLength(2);
+    const next = applyOrderSseEvent(tracked, { event: 'snapshot', data: { ...baseOrder, order_id: 'ord_2' } });
+    expect(next.history.map(h => h.status)).toEqual(['PLACED']);
+    expect(applyOrderSseEvent(next, { event: 'status', data: {
+      order_id: 'ord_1', seq: 3, status: 'CANCELLED', occurred_at: baseOrder.placed_at
+    } })).toEqual(next);
+    const quote = makePublicQuote(343, false);
+    const initial = { ...createInitialWebState(), cart: quote.cart };
+    const event: TurnEvent = { type: 'order', turn_id: 'p', seq: 1, payload: { order: baseOrder } };
+    expect(applyTurnEvents(initial, [event]).cart).toEqual(quote.cart);
+    const pendingQuestion: Question = { question_id: 'q', step: 'NORMAL', quote };
+    expect(applyTurnEvents({ ...initial, pendingQuestion }, [event]).cart).toBeNull();
   });
 });

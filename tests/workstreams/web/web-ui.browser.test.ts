@@ -3,6 +3,36 @@ import { createApplication } from '../../../packages/app/src/index.js';
 import { FakeClock } from '../../harness/clock.js';
 
 test.describe('TWEB · Live Browser E2E (desktop 1280px & mobile 320px)', () => {
+  test('clears stale cards and explicitly resets a cleared task within separate action limits', async ({ page }) => {
+    const app = createApplication({ rateLimits: { genieTurnsPerMin: 3 } });
+    await app.seedCatalogueFromDataset();
+    const server = app.createServer();
+    const addr = await server.start(0, '127.0.0.1');
+    try {
+      await page.goto(addr.url);
+      const button = (name: string | RegExp) => page.getByRole('button', { name });
+      await button(/Quick Demo Diner/i).click();
+      await page.getByLabel('Address label').fill('Test desk');
+      await button('Save profile').click();
+      await page.getByLabel('Message Genie').fill('veg food under 300');
+      await button('Send').click();
+      await button(/Select /i).first().click();
+      const open = button(/Open cart/i);
+      if (await open.isVisible()) await open.click();
+      await button('Clear').click();
+      await expect(page.getByText(/cart is empty/i).filter({ visible: true }).first()).toBeVisible();
+      page.once('dialog', d => void d.accept());
+      await button('Start new order').click({ timeout: 3500 });
+      await expect(button('Start new order')).toHaveCount(0);
+      await expect(page.locator('.option-card')).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Genie chat' }).getByText(/Updated cart \(0 item/)).toHaveCount(2);
+    } finally {
+      await page.close();
+      await server.stop();
+      await app.close();
+    }
+  });
+
   test('onboards member, searches & selects dish, dismisses modal on Escape, completes ₹343 checkout, and tracks order without horizontal overflow', async ({
     page
   }) => {

@@ -1,5 +1,7 @@
 # Phase 12 · Parallel Implementation, Incremental TDD & Progressive Integration Plan
 
+**R1 post-release correction on d1a5c46.** Phase 12 remains closed. See [WORK](WORK.md#r1-correction-baseline-on-f003--d1a5c46) for M4 and M6 scope. Offline and browser regressions passed. Cloud Run 00012-gr7 serves 100%. 156 offline and 18 browser tests passed. See README for live measurements. The owner stopped independent judging after 00010-jvw. No later score exists. Older entries below are historical. No topology, contract or diagram changes.
+
 **Active Baseline:** [F003](baselines/F003.md) (amending [F002](baselines/F002.md) for permanent multi-chat continuity in `AGENTS.md` and `docs/NEXT-CHAT.md`; preserving [F001](baselines/F001.md) and [F002](baselines/F002.md) immutably).
 **Starting Revision:** `N/A (pre-repo workspace snapshot; F002 -> F003)` — verified against raw workspace files (no Git repository initialized yet per [BRIEF.txt](BRIEF.txt) public-repo-after-unlock note).
 **Methodology:** Hybrid contract-first, global safety gate (`GREADY`), and per-workstream incremental TDD ([ADR 004](decisions/004-hybrid-tdd.md), [EXECUTION.md](EXECUTION.md)).
