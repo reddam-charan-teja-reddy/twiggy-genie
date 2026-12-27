@@ -4,7 +4,7 @@ Build a food ordering service that works through Genie and external MCP clients.
 
 ## Progress and deliverables
 
-Phases 0–14 are verified (`F001` preserved; `F002` Hybrid TDD; `F003` multi-chat continuity; Phase 12, Phase 13, & **Phase 14 `EXTRAS` & `COMBINED` closed with PASS in [REVIEWS.md](REVIEWS.md)**: `141/141` offline Vitest across `30/30` files + `14/14` Playwright browser tests passing). **Phases 15–17 (`RELEASE` / deployment, live 40-case evals, and walkthrough) are next** under [WORK.md](WORK.md) and [NEXT-CHAT.md](NEXT-CHAT.md), gated on owner-provisioned external credentials/hosting (`BLOCKED_EXTERNAL_PREREQUISITE`). The [execution agreement](EXECUTION.md) governs sequencing, parallel work and changes at every phase. Keep [the handoff](HANDOFF.md), [next-chat prompt](NEXT-CHAT.md), and [root README](../README.md) current.
+Phases 0-14 closed. Phase 15 in progress. Cloud Run deployment and one restricted Gemini key approved for gen-lang-client-0821936526. The current cloud preflight reports billing disabled and no linked billing account. Deployment is blocked pending verified trial and budget evidence. Phase 16 remote evaluation and Phase 17 final demonstration and independent review remain pending. See [WORK](WORK.md), [operations](OPERATIONS.md) and [recovery prompt](NEXT-CHAT.md).
 
 | Phase | Focus | Evidence needed to finish |
 | --- | --- | --- |

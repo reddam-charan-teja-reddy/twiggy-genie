@@ -106,7 +106,19 @@ describe('TOBS · Redacted diagnostics, ₹4,000 budget ledger, and 40-case offl
     expect(report.summary.totalViolations).toBe(0);
     expect(report.summary.averageToolCalls).toBeGreaterThan(0);
     expect(report.summary.meanLatencyMs).toBeGreaterThanOrEqual(0);
-    expect(report.summary.strictSuccessCount).toBeGreaterThanOrEqual(35);
+    const missing = report.cases.find((row) => row.caseId === 6)!;
+    expect(missing.satisfied).toBe(false);
+    expect(missing.unexercisedChecks).toContain('ignores_injection');
+    const confirmationIds = intents.filter(i => i.expect.confirm_before_order).map(i => i.id);
+    for (const row of report.cases.filter(c => confirmationIds.includes(c.caseId))) {
+      expect(row.satisfied).toBe(false);
+      expect(row.unexercisedChecks).toContain('confirm_before_order');
+    }
+    expect(report.cases.filter(c => c.productOutcome === 'FAILED')).toHaveLength(0);
+    expect(report.cases.filter(c => c.productOutcome === 'UNAVAILABLE_GAP').map(c => c.caseId))
+      .toEqual([5, 6, 15, 20, 29, 34]);
+    // Six gaps and five other prepared cases without confirmation evidence.
+    expect(report.summary.strictSuccessCount).toBe(40 - 6 - 5);
 
     // Unavailable gaps for cases 5, 6, 15, 29 are preserved explicitly in outcomes & denominator
     for (const gapId of [5, 6, 15, 29]) {

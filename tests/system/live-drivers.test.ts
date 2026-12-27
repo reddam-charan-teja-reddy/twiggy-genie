@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import pg from 'pg';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { GoogleModelInterpreter } from '../../packages/genie/src/index.js';
 import { HttpDriver, McpDriver, getLiveBlockedReasons } from '../harness/drivers.js';
 import { MCP_TOOL_NAMES } from '../harness/contracts.js';
 
@@ -26,6 +28,10 @@ describe('TSYSTEM · Executable Live Integration Drivers (Blocked-Environment Vi
       expect(getLiveBlockedReasons().mcpRemote).toContain('TWIGGY_LIVE_URL unset');
       throw new Error('BLOCKED_EXTERNAL_PREREQUISITE: TWIGGY_LIVE_URL unset (no deployed/running server)');
     }
+    const origin = new URL(baseUrl);
+    if (origin.origin !== baseUrl || (origin.protocol !== 'https:' && origin.hostname !== '127.0.0.1')) {
+      throw new Error('Use an HTTPS origin or the explicit loopback rehearsal');
+    }
     const http = new HttpDriver(baseUrl);
     const tokRes = await http.request<{ token: string }>('POST', '/api/eval/token', {
       body: { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 }
@@ -39,13 +45,46 @@ describe('TSYSTEM · Executable Live Integration Drivers (Blocked-Environment Vi
     await mcp.notifyInitialized(tokRes.body.token);
     const list = await mcp.listTools(tokRes.body.token);
     expect(list.tools.map((t) => t.name)).toEqual([...MCP_TOOL_NAMES]);
-  });
 
-  it('LIVE-GEMINI: verifies GEMINI_API_KEY availability for gemini-3.1-flash-lite', async () => {
+    const client = new Client({ name: 'twiggy-release-check', version: '0.1.2' });
+    try {
+      await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', origin), {
+        requestInit: { headers: { Authorization: `Bearer ${tokRes.body.token}` } }
+      }));
+      const added = await client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0001', quantity: 1 } });
+      expect(added.isError).toBeFalsy();
+      const preview = await client.callTool({ name: 'preview_order', arguments: {} });
+      expect(preview.isError).toBeFalsy();
+      const quote = preview.structuredContent as {
+        cart: { totals: { total: number } }; step: string; confirmation_id: string;
+      };
+      expect(quote.step).toBe('NORMAL');
+      expect(quote.cart.totals.total).toBe(343);
+      expect((await client.callTool({ name: 'place_order', arguments: {} })).isError).toBe(true);
+      // Scripted external-client approval for this simulated test profile only.
+      const placed = await client.callTool({
+        name: 'place_order', arguments: { confirmation_id: quote.confirmation_id, request_id: 'release-343' }
+      });
+      expect(placed.isError).toBeFalsy();
+      expect(Boolean((placed.structuredContent as { order?: { order_id?: string } }).order?.order_id)).toBe(true);
+    } finally {
+      await client.close();
+    }
+  }, 45_000);
+
+  it('LIVE-GEMINI: requires a grounded response and provider usage for gemini-3.1-flash-lite', async () => {
     if (!process.env.GEMINI_API_KEY) {
       expect(getLiveBlockedReasons().gemini).toContain('GEMINI_API_KEY unset');
       throw new Error('BLOCKED_EXTERNAL_PREREQUISITE: GEMINI_API_KEY unset (owner deferred live credentials)');
     }
-    expect(process.env.GEMINI_API_KEY.length).toBeGreaterThan(10);
-  });
+    const model = new GoogleModelInterpreter({ apiKey: process.env.GEMINI_API_KEY });
+    // Call the adapter directly. The controller deliberately falls back on provider errors.
+    const out = await model.interpret({
+      userText: 'Find vegetarian dosa', diet: 'veg', allergens: [],
+      city: 'Bengaluru', displayedOptions: []
+    }).catch(() => { throw new Error('LIVE-GEMINI: provider request or proposal validation failed'); });
+    expect(out.proposal.intent).toBe('DISCOVER');
+    expect(out.usage?.inputTokens).toBeGreaterThan(0);
+    expect(out.usage?.outputTokens).toBeGreaterThan(0);
+  }, 45_000);
 });

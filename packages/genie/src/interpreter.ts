@@ -567,8 +567,8 @@ export class GoogleModelInterpreter implements ModelInterpreterPort {
     }
 
     const usage = result.usage;
-    const inputTokens = usage?.inputTokens ?? 0;
-    const outputTokens = usage?.outputTokens ?? 0;
+    if (usage?.inputTokens === undefined || usage.outputTokens === undefined) return { proposal };
+    const { inputTokens, outputTokens } = usage;
     const cachedTokens = usage?.inputTokenDetails?.cacheReadTokens;
 
     return {

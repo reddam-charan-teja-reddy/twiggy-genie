@@ -143,3 +143,6 @@ Analysis of Phases 12A–12B showed that cold-start implementation subagents rep
    - Run `npm run typecheck; npm run build; npx vitest run ...` in single compound commands with concise output to avoid repeated context bloat.
    - In `packages/genie` (Phase 12C), place Genie's static system instruction and `Proposal` schema description first (byte-identical across turns and users) and append dynamic cart/options/user turn context at the end, maximizing Gemini prefix-cache hits and minimizing per-turn input token cost within the ₹4,000 budget.
 
+
+
+Release clarification under section 6. Keep all remaining work sequential in the main conversation. Only one fresh full read-only closure reviewer for Phases 15-17, with a new recheck only for a blocking mismatch. Optional scoped browser debugging only for excessive output. Phase 12 stays closed.

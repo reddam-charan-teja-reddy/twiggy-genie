@@ -263,9 +263,12 @@ test.describe('TWEB · Live Browser E2E (desktop 1280px & mobile 320px)', () => 
       if (await openCartBtn.isVisible()) {
         await openCartBtn.focus();
         await page.keyboard.press('Enter');
+        await expect(page.locator('#mobile-cart-heading')).toBeFocused();
       }
       const incBtn = page.getByRole('button', { name: /Increase Mysore Masala Dosa/i }).filter({ visible: true }).first();
+      await expect(incBtn).toBeEnabled();
       await incBtn.focus();
+      await expect(incBtn).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.getByText('Qty 2').filter({ visible: true }).first()).toBeVisible({ timeout: 5000 });
 

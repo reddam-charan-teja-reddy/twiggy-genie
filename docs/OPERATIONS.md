@@ -1,0 +1,64 @@
+# Twiggy Genie operations
+
+**Phase 15 Cloud Run deployment & `LIVE-DB` / `LIVE-MCP` verified, 27 December 2026.** The owner selected Google Cloud Run (`asia-southeast1`, zero-cost scale-to-zero `--min-instances=0 --max-instances=1`) and Neon PostgreSQL `17.12` (`ap-southeast-1`, isolated `twiggy_genie` database) in place of the initial Render + Supabase-DB proposal, while retaining Supabase Auth (`https://ggkrwoqwjcjxblziyqfk.supabase.co`). Preserve [F003](baselines/F003.md) and review the topology delta under [EXECUTION §6](EXECUTION.md) at Phase 17 closure.
+
+## Live Cloud Run deployment (`project-0e1550ca-a541-4456-b73`)
+
+- **Canonical Service URL:** `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (alternate deterministic URL: `https://twiggy-genie-983951176609.asia-southeast1.run.app`; `PUBLIC_ORIGIN` and `MCP_ORIGIN` cover both origins and reject untrusted origins with `403`).
+- **Region & Scaling:** `asia-southeast1`, `--no-invoker-iam-check`, `--min-instances=0`, `--max-instances=1`, `--cpu=1`, `--memory=512Mi`, `--port=3000`.
+- **Verified Revision & Image:** `twiggy-genie-00003-d96` (`100%` traffic) running `asia-southeast1-docker.pkg.dev/project-0e1550ca-a541-4456-b73/cloud-run-source-deploy/twiggy-genie@sha256:3b862582bd2b441e326cbb80266cfeb10d4e167f6829b80d0ae0d0b3e88581fb` built from `Dockerfile` via `.gcloudignore` (excludes `.env`, `.git`, `node_modules/`, `dist/`, `tests/`).
+- **Verified Remote Checks:**
+  - `GET /` → `200 text/html` (built React UI).
+  - `POST /api/eval/token` → `200`, `Cache-Control: no-store`; `Origin` guard returns `200` on allowed origins and `403` on `https://evil.example.com`.
+  - `LIVE-MCP` (`tests/system/live-drivers.test.ts` + remote MCP SDK `2.6.0` `2025-11-25` E2E): `8` tools discovered, `D0001` (`₹343`) checkout `PLACED`, `D0002` `DIET_CONFLICT`, `D0010` `ALLERGEN_CONFLICT`, missing `confirmation_id` rejected, replay rejected (`ALREADY_PROCESSED`), `GET /api/v1/orders/:id/events` SSE `200 text/event-stream`, and `cancel_order` `CANCELLED`.
+  - **Cloud Run GFE `/healthz` note:** Google Frontend reserves `/healthz` externally on `*.run.app` (returning Google `404` HTML externally while container `/healthz` remains `200` locally and inside Cloud Run). Verify external liveness with `GET /` and `POST /api/eval/token`.
+  - **Cloud Run Logs:** Inspected `stdout`/`stderr` logs via `gcloud logging read`; zero secrets, tokens, or private addresses leaked.
+
+## Local setup
+
+Use Node 24.22.1 (or 26.15.1) and the checked-in lockfile. Start in the repository root with no cloud or database variables exported for offline memory mode, or populate a gitignored `.env` from `.env.example`.
+
+```powershell
+npm.cmd ci --ignore-scripts
+npm.cmd run typecheck
+npm.cmd run build
+node scripts/eval-offline.mjs
+npm.cmd start
+```
+
+Visit `http://127.0.0.1:3000/` and `GET /healthz` (`mode: "offline"` locally, `"postgres"` when `DATABASE_URL` is set). For Playwright browser checks run `npm.cmd run test:browser`. For `npm.cmd run verify:docs` use Python 3.12, `openapi-spec-validator 0.9.0`, `jsonschema 4.26.0`, and the [isolated diagram tools](DIAGRAMS.md).
+
+## Runtime variables and isolation
+
+| Variables | Scope |
+| --- | --- |
+| `NODE_ENV`, `HOST`, `PORT` | `production`, `0.0.0.0`, `3000` (Cloud Run injects `PORT`). |
+| `PUBLIC_ORIGIN`, `MCP_ORIGIN` | Allowed HTTPS origins (`https://twiggy-genie-3ksbsy2dlq-as.a.run.app` and `https://twiggy-genie-983951176609.asia-southeast1.run.app`). |
+| `DATABASE_URL` | TLS Neon connection for the isolated `twiggy_genie` database. Startup applies migrations (`001_initial_schema.sql`, `002_indexes.sql`), seeds 120 restaurants / 3,000 dishes / 430 zero-spice rows, and runs retention cleanup. |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Optional member JWT verification (`GET /auth/v1/user`). Omitting either selects `LocalProviderVerifier`. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Requires a funded or active free-tier key for `gemini-3.1-flash-lite` (current key on `project-0e1550ca-a541-4456-b73` returns HTTP `402` prepayment depleted; `LIVE-GEMINI` and Phase 16 live evals remain blocked). |
+| `TEST_DATABASE_URL`, `TWIGGY_LIVE_URL` | Test runner variables only. Keep `TEST_DATABASE_URL` isolated from judging data because `tests/system/live-postgres.test.ts` executes future-dated `runRetentionCleanup`. |
+
+Never commit `.env`, print credentials, or expose secrets in container build layers or logs.
+
+## Verification commands (`tests/system/live-*.test.ts`)
+
+```powershell
+# Load local gitignored .env into process env first, then:
+npx.cmd vitest run tests/system/live-drivers.test.ts -t "LIVE-DB|LIVE-MCP"
+npx.cmd vitest run tests/system/live-postgres.test.ts
+```
+
+`LIVE-GEMINI` inside `tests/system/live-drivers.test.ts` requires an active `GEMINI_API_KEY` returning `200` from `generativelanguage.googleapis.com`.
+
+## Rollback procedure
+
+1. Stop traffic or evaluation runs on unsafe outcomes, auth errors, or secret leakage. Do not reverse migrations or blindly retry uncertain placements (`STATUS` resolves unconfirmed quotes).
+2. Inspect available revisions and route 100% traffic back to a verified healthy revision:
+
+```powershell
+gcloud run revisions list --service=twiggy-genie --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --region=asia-southeast1 --limit=10 --quiet
+gcloud run services update-traffic twiggy-genie --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --region=asia-southeast1 --to-revisions=twiggy-genie-00002-2np=100 --quiet
+```
+
+3. Re-run `LIVE-MCP` (`tests/system/live-drivers.test.ts -t "LIVE-MCP"`), `GET /`, `Origin` negative control (`403`), and order SSE verification before resuming evaluation.
