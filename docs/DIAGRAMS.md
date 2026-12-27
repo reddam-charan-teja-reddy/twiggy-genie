@@ -10,6 +10,7 @@ Open the first column for editable Mermaid, explanations and constraints. Downlo
 | [System boundaries](../ARCHITECTURE.md#system) | Locate the two ordering clients and the policy boundary shared with the simulator. | [SVG](svg/system.svg) |
 | [Ordering sequence](../ARCHITECTURE.md#order-flow) | Trace a successful purchase through the MCP adapter and one atomic commit. | [SVG](svg/order-flow.svg) |
 | [Order lifecycle](../ARCHITECTURE.md#lifecycle) | Identify legal transitions and the cancellation cutoff. | [SVG](svg/lifecycle.svg) |
+| [Runtime architecture and safety boundaries](../README.md#readme-architecture) | Detailed end-to-end runtime architecture across browser/MCP entry points, auth isolation, Genie controller, MCP tools, code guardrails, and PostgreSQL 17. | [SVG](svg/readme-architecture.svg) |
 | [Agent decision loop](AGENT.md#agent) | Separate retrieval and interpretation from payment authority. | [SVG](svg/agent.svg) |
 | [Untrusted data and policy enforcement](AGENT.md#guardrails) | Show how hostile catalogue text is contained even when a model proposes an unsafe action. | [SVG](svg/guardrails.svg) |
 | [Authentication and token isolation](CONTRACTS.md#auth) | Distinguish member sessions, server-issued Genie credentials and fresh grader profiles. | [SVG](svg/auth.svg) |
