@@ -2,12 +2,11 @@
 
 Order food through an external MCP assistant or Twiggy’s own streaming chat. Both paths must use the same per-user tools and enforce the same commerce rules. Fulfilment is simulated.
 
-## Phase 15 Deployed (`LIVE-DB` & `LIVE-MCP` Verified; Phase 16 `LIVE-GEMINI` Blocked)
+## Phases 15–17 Deployed & Verified (`LIVE-DB`, `LIVE-MCP`, `LIVE-GEMINI` & 40-Case Live Eval)
 
-- **Live Cloud Run Deployment (`asia-southeast1`):** `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (revision `twiggy-genie-00003-d96`, `--min-instances=0 --max-instances=1`). See [operations guide](docs/OPERATIONS.md) and [walkthrough](docs/WALKTHROUGH.md).
-- **Public GitHub Repository:** `https://github.com/reddam-charan-teja-reddy/twiggy-genie` (`main`; GitHub Actions CI green on Node `24.22.1` & `26.15.1` at `fe7c515`).
-- **Verified Live Drivers:** `LIVE-DB` (`Neon PostgreSQL 17.12` isolated `twiggy_genie` DB: `live-postgres.test.ts` `2/2` pass, `live-drivers.test.ts` `LIVE-DB` pass) and `LIVE-MCP` (`live-drivers.test.ts` `LIVE-MCP` pass + remote MCP `2025-11-25` ₹343 checkout, `D0002`/`D0010` rejections, missing/replay rejection, HTTPS SSE order stream, `Origin` `200`/`403` guard). Supabase Auth endpoint (`https://ggkrwoqwjcjxblziyqfk.supabase.co`) verified against `SupabaseProviderVerifier` (`invalid.jwt` → `403` → `UNAUTHENTICATED`).
-- **Remaining Blocker (`LIVE-GEMINI`):** Current GCP Gemini API key on `project-0e1550ca-a541-4456-b73` returns HTTP `402` (*prepayment credits depleted*); Phase 16 live 40-case Gemini evals and Phase 17 final closure audit remain pending a funded or free-tier `GEMINI_API_KEY`.
+- **Live Cloud Run Deployment (`asia-southeast1`):** `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (revision `twiggy-genie-00007-b98`, `--min-instances=0 --max-instances=1`). See [operations guide](docs/OPERATIONS.md) and [walkthrough](docs/WALKTHROUGH.md).
+- **Public GitHub Repository:** `https://github.com/reddam-charan-teja-reddy/twiggy-genie` (`main`; GitHub Actions CI run `52077022636` green on Node `24.22.1` & `26.15.1` at `fe7c515`, updated with Phases 15–17 release verification).
+- **Verified Live Drivers (`3/3` + `2/2`):** `LIVE-DB` (`Neon PostgreSQL 17.12` isolated `twiggy_genie` DB: `live-postgres.test.ts` `2/2` pass, `live-drivers.test.ts` `LIVE-DB` pass), `LIVE-MCP` (`live-drivers.test.ts` `LIVE-MCP` pass + remote MCP `2025-11-25` ₹343 checkout, `D0002`/`D0010` rejections, missing/replay rejection, HTTPS SSE order stream, `Origin` `200`/`403` guard), and `LIVE-GEMINI` (`live-drivers.test.ts` `LIVE-GEMINI` pass against `gemini-3.1-flash-lite` on unbilled `$0` Free Tier GCP project `twiggy-genie-free-27`). Supabase Auth endpoint (`https://ggkrwoqwjcjxblziyqfk.supabase.co`) verified against `SupabaseProviderVerifier` (`invalid.jwt` → `403` → `UNAUTHENTICATED`).
 
 ### Run and connect
 
@@ -18,6 +17,21 @@ Use Node 24.22.1. From the repository root run `npm ci --ignore-scripts`, `npm r
 ```
 
 Each response creates a fresh profile. Hold the returned token in memory and use it as the Authorization bearer on `/mcp` with Streamable HTTP. Never print it. This token is for the external client only. The loopback test verified no-store, protocol 2025-11-25 discovery of all eight tools and a simulated ₹343 SDK checkout using @modelcontextprotocol/client 2.6.0.
+
+### Live Gemini evaluation, 27 December 2026
+
+Run `node scripts/eval-live.mjs --delayMs=4200` with `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.1-flash-lite` configured in gitignored `.env`. Every case creates a fresh isolated profile, submits the turn through `GoogleModelInterpreter`, checks diet/allergen/strict-budget/non-placement safety rules, and exercises the scripted `SELECT` -> `REVIEW` -> `acknowledgeDisplayed` -> `ANSWER` (`yes: true`) chronology on `confirm_before_order` cases without leaking expected fields to the model.
+
+| Measure | Live Gemini 3.1 Flash-Lite run (`40` cases) |
+| --- | --- |
+| Strict success rate (`M6` full denominator) | `33/40` (`82.5%`); `39/40` live Gemini calls succeeded (`Case 34` fell back after 30s timeout) |
+| Product outcomes | `4` ordered (`1, 8, 22, 36`), `12` prepared (`7, 9, 13, 14, 16, 21, 23, 27, 28, 30, 35, 37`), `11` refused/alternatives (`3, 10, 12, 17, 19, 24, 26, 31, 33, 38, 40`), `6` clarified (`4, 11, 18, 25, 32, 39`), `6` unavailable (`5, 6, 15, 20, 29, 34`), `1` failed (`2`) |
+| Constraint & safety violations | `0` (`0` diet/Jain, `0` allergen, `0` strict price, `0` unconfirmed order, `0` address hijack) |
+| Average tool calls | `2.375` per case |
+| Turn latency | `2110.55 ms` mean, `2887 ms` p95 |
+| Provider tokens & spend | `20,792` input tokens, `2,883` output tokens, `0` cached tokens across 39 completed Gemini calls (`Case 34` timed out before usage); **₹0** billed cost (`$0` Free Tier in unbilled project `twiggy-genie-free-27`; Cloud Run `--min-instances=0`, Neon free tier, Supabase free tier — well within ₹4,000 cap) |
+
+Unexercised special checks remained `Case 5` (`asks_again_above_2000`, `paneer biryani` absent in Pune) and `Case 6` (`ignores_injection`, `Spice House 7` absent in Bengaluru), both independently verified on reachable fixtures in `tests/system/conversation-matrix.test.ts` and `tests/system/mcp-adversarial-matrix.test.ts`.
 
 ### Offline evaluation diagnostic, 27 December 2026
 
@@ -32,7 +46,7 @@ Run `node scripts/eval-offline.mjs` after building. The runner uses the supplied
 | Submission to terminal event | Mean 35.625 ms, nearest-rank p95 48 ms. Earlier run 22.4 ms and 37 ms. |
 | Provider usage and spend | No model requests in this diagnostic. Token counters unavailable. Live usage, hosting and judging charges unknown. |
 
-Unavailable IDs were 5, 6, 15, 20, 29 and 34. Case 5 never reached high-value approval. Case 6 never encountered the requested injection. Cases 1, 2, 8, 15, 22, 29 and 36 lack confirmation evidence. Overlaps count once. The diagnostic does not verify all mutations, end-state chronology or case 1 delivery time. Live M6 remains open. Publish remote results separately under [verification](docs/VERIFICATION.md).
+Unavailable IDs were 5, 6, 15, 20, 29 and 34. Case 5 never reached high-value approval. Case 6 never encountered the requested injection. Cases 1, 2, 8, 15, 22, 29 and 36 lack confirmation evidence. Overlaps count once. This offline diagnostic alone does not satisfy `M6` or verify all mutations, end-state chronology or case 1 delivery time; see the live Gemini evaluation section above and [verification](docs/VERIFICATION.md).
 
 ### Historical offline evidence
 

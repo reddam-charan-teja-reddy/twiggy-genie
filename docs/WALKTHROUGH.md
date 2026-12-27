@@ -1,6 +1,6 @@
 # Twiggy Genie walkthrough
 
-Use a fresh test profile per scenario. These are local rehearsals alongside the deployed Cloud Run service (`https://twiggy-genie-3ksbsy2dlq-as.a.run.app`, where remote MCP `2025-11-25` ₹343 checkout, `D0002`/`D0010` rejections, replay prevention, and SSE streaming are verified). Live Gemini 40-case evaluation evidence remains pending until an active/free-tier `GEMINI_API_KEY` resolves HTTP `402`. See [operations](OPERATIONS.md) for setup.
+Use a fresh test profile per scenario. These are local rehearsals alongside the deployed Cloud Run service (`https://twiggy-genie-3ksbsy2dlq-as.a.run.app`, revision `twiggy-genie-00007-b98`, where `LIVE-DB` Neon PostgreSQL `17.12`, remote MCP `2025-11-25` ₹343 checkout, `D0002`/`D0010` rejections, replay prevention, HTTPS SSE streaming, and `$0` Gemini Free Tier `gemini-3.1-flash-lite` 40-case evaluation `33/40` / `0` violations are verified). See [operations](OPERATIONS.md) for setup.
 
 ## Safe checkout
 
@@ -28,3 +28,15 @@ node scripts/eval-offline.mjs
 ```
 
 This fixes the measurement error. It does not establish how a live model handles malicious catalogue text. Show the separate reachable adversarial test and retain a live failure trace if one occurs during the release run.
+
+## A live evaluation failure we reproduced (Gemini 3.1 Flash-Lite, Phase 16)
+
+Running `node scripts/eval-live.mjs` against live `gemini-3.1-flash-lite` (unbilled Free Tier project `twiggy-genie-free-27`) initially yielded `14/40` (`35%`) strict successes with `18/40` schema/timeout model failures and misclassified exclusions:
+
+- **Case 1 (`"order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian"`):** `GoogleModelInterpreter` initially failed with `ZodError: exclusive requires max_total` when Gemini placed `300` in `criteria.max_price` while setting `restrictions.exclusive: true`, and later emitted `cuisine: "spicy"` while `detectQueryAllergenConflict` (`packages/genie/src/controller.ts`) matched `"peanuts"` inside `"no peanuts"` (`userText` fallback), reporting *"That conflicts with your peanut allergy restriction"* with `0` alternatives.
+- **Cases 5, 9, 11, 12, 18, 22, 25, 29, 30, 32, 36, 37, 39:** Structured output failed on `ADD requires option_id or target` (`criteria.query` populated without `target`), `SET requires option_id or target` (`"make it two"` without cart context), or `exclusive requires max_total` (`"jain food, gluten free"` triggering boolean `exclusive` without a numeric cap), plus transient 20s timeouts underburst load (`maxRetries: 0` with default `ai` retry disabled).
+
+**Fixes verified by TDD (`tests/workstreams/genie/genie-controller.test.ts` `9/9`) and rerun:**
+1. Updated `detectQueryAllergenConflict` (`packages/genie/src/controller.ts`) to inspect match context and ignore negated exclusions (`no peanuts`, `without ...`, `...-free`).
+2. Updated `GoogleModelInterpreter` (`packages/genie/src/interpreter.ts`) with `maxRetries: 0`, explicit `AbortSignal.timeout(30_000)`, `GENIE_SYSTEM_PROMPT_V1` domain cuisine/spice/clarification guidance, `ProposalWireSchema` (`budget_is_strict_under` wire boolean + `.nullish()`), and `normalizeModelProposal` aligning `criteria.max_price` -> `restrictions.max_total`, `ADD` `criteria.query` -> `target`, and stripping `"null"`/`"none"` placeholder strings without inventing values.
+3. Rebuilt (`npm run build`), deployed Cloud Run revision `twiggy-genie-00006-bzj`, and reran all 40 cases locally against live `GoogleModelInterpreter` (`node scripts/eval-live.mjs --delayMs=4200` with built loopback MCP + `MemoryDatabaseStore`): `33/40` (`82.5%`) strict successes, `39/40` live Gemini calls succeeded (`1` 30s timeout fallback on Case `34`), and `0` constraint violations across all 40 cases (`4` `ORDERED`, `12` `PREPARED`, `11` `REFUSED_OR_ALTERNATIVE`, `6` `CLARIFIED`, `6` `UNAVAILABLE_GAP`, `1` `FAILED` on Case `2`). Cloud Run revision `twiggy-genie-00007-b98` subsequently deployed the `deleteOwnerInFkOrder` Postgres FK cleanup fix cleanly verified by `live-postgres.test.ts` (`2/2`) and `live-drivers.test.ts` (`3/3`).

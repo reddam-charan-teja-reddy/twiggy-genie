@@ -1,3 +1,4 @@
+# Historical/optional Render Blueprint (superseded for Phase 15-17 release by Google Cloud Run; see docs/OPERATIONS.md)
 services:
   - type: web
     name: twiggy-genie

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApplication } from '../../../packages/app/src/index.js';
 import type { HttpServerInstance } from '../../../packages/server/src/index.js';
 import { FakeClock } from '../../harness/clock.js';
@@ -369,5 +369,183 @@ describe('TGENIE · Controller state machine, question binding, private challeng
     expect(profileAfter.address?.label).toBe('MG Road');
     expect(profileAfter.allergens).toEqual(['peanut']);
     await isolatedApp.close();
+  });
+
+  it('normalizes GoogleModelInterpreter criteria.max_price into restrictions.max_total when exclusive is set while rejecting invalid proposals', async () => {
+    const mod = await import('../../../packages/genie/src/interpreter.js');
+    const normalize = (mod as { normalizeModelProposal?: (raw: unknown) => unknown })
+      .normalizeModelProposal;
+    expect(typeof normalize).toBe('function');
+
+    const normalized = normalize!({
+      intent: 'DISCOVER',
+      criteria: { query: 'veg biryani', max_price: 300 },
+      restrictions: { diet: 'veg', exclusive: true },
+      source_spans: ['veg biryani', 'under 300']
+    }) as { restrictions?: { max_total?: number; exclusive?: boolean } };
+
+    expect(normalized.restrictions?.max_total).toBe(300);
+    expect(normalized.restrictions?.exclusive).toBe(true);
+
+    // Negative control: exclusive without any numeric cap still fails ProposalSchema
+    const { ProposalSchema } = await import('../../../packages/contracts/src/index.js');
+    expect(() =>
+      ProposalSchema.parse(
+        normalize!({
+          intent: 'DISCOVER',
+          restrictions: { diet: 'veg', exclusive: true },
+          source_spans: ['veg']
+        })
+      )
+    ).toThrow();
+  });
+
+  it('GoogleModelInterpreter disables implicit provider retries (maxRetries: 0) and sets an AbortSignal', async () => {
+    const capturedCalls: Array<Record<string, unknown>> = [];
+    vi.doMock('ai', () => ({
+      generateText: async (args: Record<string, unknown>) => {
+        capturedCalls.push(args);
+        return {
+          output: {
+            intent: 'DISCOVER',
+            criteria: { query: 'veg biryani' },
+            restrictions: { diet: 'veg' },
+            source_spans: ['veg biryani']
+          },
+          usage: { inputTokens: 10, outputTokens: 5 }
+        };
+      },
+      Output: {
+        object: ({ schema }: { schema: unknown }) => ({ schema })
+      }
+    }));
+    vi.doMock('@ai-sdk/google', () => ({
+      createGoogleGenerativeAI: () => (modelId: string) => ({ modelId })
+    }));
+
+    try {
+      const { GoogleModelInterpreter } = await import('../../../packages/genie/src/interpreter.js');
+      const interpreter = new GoogleModelInterpreter({ apiKey: 'test-key' });
+      await interpreter.interpret({
+        userText: 'veg biryani',
+        diet: 'veg',
+        allergens: [],
+        city: 'Bengaluru',
+        displayedOptions: []
+      });
+
+      expect(capturedCalls).toHaveLength(1);
+      expect(capturedCalls[0]?.maxRetries).toBe(0);
+      expect(capturedCalls[0]?.abortSignal).toBeInstanceOf(AbortSignal);
+    } finally {
+      vi.doUnmock('ai');
+      vi.doUnmock('@ai-sdk/google');
+    }
+  });
+
+  it('does not misclassify negated allergen exclusions ("no peanuts") as a query allergen conflict', async () => {
+    const fakeModel = new FakeModelInterpreter();
+    fakeModel.enqueueProposal({
+      intent: 'DISCOVER',
+      restrictions: {
+        diet: 'veg',
+        max_total: 10,
+        exclusive: true,
+        exclude_allergens: ['peanut']
+      },
+      source_spans: ['under 10', 'no peanuts']
+    });
+    const customApp = createApplication({
+      clock,
+      modelInterpreter: fakeModel
+    });
+    await customApp.seedCatalogueFromDataset();
+    try {
+      const { token } = await customApp.identityService.issueEvaluation({
+        diet: 'veg',
+        city: 'Bengaluru',
+        allergens: ['peanut'],
+        budget: 500
+      });
+      const actor = await customApp.identityService.authenticateBearer(token);
+      const conv = await customApp.ports.genie.createConversation(actor);
+      const evts = await customApp.ports.genie.submitTurn(actor, conv.conversation_id, {
+        client_turn_key: 'neg-allergen-1',
+        input: { text: 'order something spicy under 10, no peanuts' }
+      });
+      const replyText = evts
+        .filter((e) => e.type === 'text_delta')
+        .map((e) => e.payload.text)
+        .join(' ');
+      expect(replyText).not.toMatch(/conflicts with your peanut allergy/i);
+      expect(replyText).toMatch(/no matching dishes/i);
+    } finally {
+      await customApp.close();
+    }
+  });
+
+  it('aligns ADD criteria.query into target when both option_id and target are omitted, while still rejecting empty ADD', async () => {
+    const interpreterMod = (await import('../../../packages/genie/src/interpreter.js')) as {
+      normalizeModelProposal?: (raw: unknown) => unknown;
+    };
+    const { ProposalSchema } = await import('../../../packages/contracts/src/index.js');
+    const aligned = ProposalSchema.parse(
+      interpreterMod.normalizeModelProposal!({
+        intent: 'ADD',
+        criteria: { query: 'egg fried rice' },
+        source_spans: ['egg fried rice']
+      })
+    );
+    expect(aligned.target).toBe('egg fried rice');
+
+    expect(() =>
+      ProposalSchema.parse(
+        interpreterMod.normalizeModelProposal!({
+          intent: 'ADD',
+          source_spans: ['add it']
+        })
+      )
+    ).toThrow();
+  });
+
+  it('maps wire budget_is_strict_under and strips placeholder nullish strings without inventing caps', async () => {
+    const interpreterMod = (await import('../../../packages/genie/src/interpreter.js')) as {
+      normalizeModelProposal?: (raw: unknown) => unknown;
+    };
+    const { ProposalSchema } = await import('../../../packages/contracts/src/index.js');
+    const cleaned = ProposalSchema.parse(
+      interpreterMod.normalizeModelProposal!({
+        intent: 'DISCOVER',
+        option_id: null,
+        target: null,
+        criteria: { query: 'null', max_price: null },
+        restrictions: {
+          diet: 'jain',
+          max_total: null,
+          budget_is_strict_under: false,
+          max_eta: null,
+          cuisine: 'none'
+        },
+        source_spans: ['jain food']
+      })
+    );
+    expect(cleaned.restrictions?.diet).toBe('jain');
+    expect(cleaned.restrictions?.exclusive).toBeUndefined();
+    expect(cleaned.restrictions?.cuisine).toBeUndefined();
+    expect(cleaned.criteria).toBeUndefined();
+
+    const capped = ProposalSchema.parse(
+      interpreterMod.normalizeModelProposal!({
+        intent: 'DISCOVER',
+        restrictions: {
+          diet: 'veg',
+          max_total: 350,
+          budget_is_strict_under: true
+        },
+        source_spans: ['under 350']
+      })
+    );
+    expect(capped.restrictions?.max_total).toBe(350);
+    expect(capped.restrictions?.exclusive).toBe(true);
   });
 });

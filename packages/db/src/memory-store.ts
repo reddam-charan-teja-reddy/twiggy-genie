@@ -1533,15 +1533,6 @@ export class MemoryDatabaseStore implements DbStoreContract {
         });
       }
     }
-    for (const cred of overlay.values('credential')) {
-      if (cred.owner === owner) {
-        overlay.set('credential', cred.id, {
-          ...cred,
-          parentSessionId: null,
-          evalConversationId: null
-        });
-      }
-    }
     for (const turn of overlay.values('turn')) {
       if (turn.owner === owner) {
         overlay.set('turn', turn.id, {

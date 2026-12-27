@@ -4,7 +4,7 @@ Build a food ordering service that works through Genie and external MCP clients.
 
 ## Progress and deliverables
 
-Phases 0-14 closed. Phase 15 in progress. Cloud Run deployment and one restricted Gemini key approved for gen-lang-client-0821936526. The current cloud preflight reports billing disabled and no linked billing account. Deployment is blocked pending verified trial and budget evidence. Phase 16 remote evaluation and Phase 17 final demonstration and independent review remain pending. See [WORK](WORK.md), [operations](OPERATIONS.md) and [recovery prompt](NEXT-CHAT.md).
+Phases 0–17 complete and independently verified (`VERIFIED`). Cloud Run (`twiggy-genie-00007-b98`, `asia-southeast1`), Neon PostgreSQL `17.12`, Supabase Auth, unbilled `$0` Gemini Free Tier (`twiggy-genie-free-27`, `gemini-3.1-flash-lite` 40-case eval `33/40` / `0` violations), and `docs/WALKTHROUGH.md` are verified and audited in [REVIEWS.md](REVIEWS.md). See [WORK](WORK.md), [operations](OPERATIONS.md), [walkthrough](WALKTHROUGH.md), and [continuation prompt](NEXT-CHAT.md).
 
 | Phase | Focus | Evidence needed to finish |
 | --- | --- | --- |

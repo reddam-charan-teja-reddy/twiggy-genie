@@ -215,8 +215,19 @@ function detectQueryAllergenConflict(
   for (const [alias, canonical] of Object.entries(ALLERGEN_ALIASES)) {
     if (!excluded.has(canonical)) continue;
     const escaped = alias.replace(/_/g, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`\\b${escaped}s?\\b`, 'i').test(lower)) {
-      return canonical;
+    const re = new RegExp(`\\b${escaped}s?\\b`, 'gi');
+    for (const m of lower.matchAll(re)) {
+      const idx = m.index ?? 0;
+      const before = lower.slice(Math.max(0, idx - 32), idx);
+      const after = lower.slice(idx + m[0].length, idx + m[0].length + 12);
+      const negatedBefore =
+        /(?:^|[\s,;])(?:no|without|exclude|excluding|avoid|free\s+of|allergic\s+to|allergy\s+to|bina)\s+(?:any\s+)?(?:[a-z0-9_]+\s+(?:and|or)\s+)?$/i.test(
+          before
+        );
+      const negatedAfter = /^[-\s]+free\b/i.test(after);
+      if (!negatedBefore && !negatedAfter) {
+        return canonical;
+      }
     }
   }
   return null;

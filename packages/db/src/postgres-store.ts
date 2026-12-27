@@ -1936,10 +1936,6 @@ async function deleteOwnerInFkOrder(client: PoolClient, owner: string): Promise<
     [owner]
   );
   await client.query(
-    'UPDATE credential SET parent_session_id = NULL, eval_conversation_id = NULL WHERE owner = $1',
-    [owner]
-  );
-  await client.query(
     `UPDATE turn
      SET resulting_order_id = NULL, submitted_question_id = NULL, attempted_preview_id = NULL
      WHERE owner = $1`,

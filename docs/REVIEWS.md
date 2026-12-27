@@ -209,4 +209,24 @@ A fresh independent read-only closure auditor reviewed all Phase 12D additions a
 3. **Residual Uncertainties & Disposition:** `LIVE-DB` (`TEST_DATABASE_URL` unset), `LIVE-MCP` (`TWIGGY_LIVE_URL` unset), `LIVE-GEMINI` (`GEMINI_API_KEY` unset), and `SUPABASE_URL` unset remain `BLOCKED_EXTERNAL_PREREQUISITE`. **Phase 14 (`EXTRAS` & `COMBINED`) promoted to `VERIFIED`; Phases 15–17 (`RELEASE` / Deployment / Live Evals / Walkthrough) unlocked.**
 
 
-Phase 15 Cloud Run deployment & verification, 27 December 2026. REVIEW_PENDING. Parent checks only: deployed `twiggy-genie` (`twiggy-genie-00003-d96`, `asia-southeast1`, `https://twiggy-genie-3ksbsy2dlq-as.a.run.app`), verified `LIVE-DB` + `LIVE-MCP` (`live-drivers.test.ts`), remote `2025-11-25` MCP checkout + `D0002`/`D0010` + replay + HTTPS SSE + `Origin` `200`/`403` + clean stdout logs. `LIVE-GEMINI` and Phase 16 live 40-case evals remain blocked on HTTP `402` (*prepayment credits depleted*). Full Phase 15–17 independent closure audit pending once Phase 16–17 complete.
+## Phases 15–17 · `RELEASE` Closure Audit & Targeted Recheck (`PASS`)
+
+1. **Initial Phases 15–17 Closure Audit (`CONDITIONAL_PASS`):** A fresh independent read-only auditor reviewed commit `f8567d6` plus uncommitted Phases 15–17 changes (`packages/genie/src/{interpreter,controller}.ts`, `packages/db/src/postgres-store.ts`, `tests/workstreams/genie/genie-controller.test.ts`, `tests/system/live-postgres.test.ts`, `scripts/eval-live.mjs`, deployment packaging `Dockerfile`/`.dockerignore`/`.gcloudignore`/`render.yaml`/`.github/workflows/ci.yml`, `README.md`, and `docs/{OPERATIONS,WALKTHROUGH,ROADMAP,HANDOFF,WORK}.md`), Phase 16 live eval output (`33/40`, `0` violations, `20,792` in / `2,883` out tokens, `₹0`), Parent Pre-Audit Gate evidence, and the full documentation & diagram set (`28/28` `F003` hashes, `22/22` diagrams).
+   - **Verdict:** **CONDITIONAL_PASS** (`0` Critical, `0` High, `2` Medium, `5` Low, `1` Informational). Core code, safety invariants, schema/grounding normalization, negated-allergen detection, Postgres FK cleanup, secret hygiene (`0` real credentials in tracked/non-`.env` files), and M6 evaluation accounting passed.
+   - **Medium Findings (1–2):**
+     - **Medium #1 (`EXECUTION.md §6` topology delta):** Cloud Run (`asia-southeast1`, scale-to-zero) + Neon PostgreSQL `17.12` + unbilled `twiggy-genie-free-27` (`gemini-3.1-flash-lite`) delta against `docs/PREFREEZE.md §2` remained marked open in `docs/HANDOFF.md`, `docs/WORK.md`, and `render.yaml`.
+     - **Medium #2 (`docs/WORK.md` lines 11–44):** Stale *"Current parent gate and billing preflight"* wording conflicted with active `RELEASE` evidence below it.
+   - **Low Findings (3–6) & Informational:**
+     - **Low #3 (`README.md`):** Typo `M1 full denominator` (should be `M6`) and stale *"Live M6 remains open"* line under offline diagnostic.
+     - **Low #4 (`docs/HANDOFF.md`, `docs/WALKTHROUGH.md`):** Clarify `00006-bzj` + local loopback MCP during Phase 16 `eval-live.mjs` vs subsequent `00007-b98` (`deleteOwnerInFkOrder` fix).
+     - **Low #5 (`packages/db/src/memory-store.ts`):** Remove redundant `credential` pointer-nulling loop in `purgeEntireOwnerInOrder` for parity with `postgres-store.ts`.
+     - **Low #6:** Pending closure updates (`REVIEWS.md`, `WORK.md`, `ROADMAP.md`, `NEXT-CHAT.md`) and final `main` commit/push.
+     - **Informational:** `live-postgres.test.ts` explicitly creates an `EVAL` `'GENIE'` credential before `runRetentionCleanup`; `MEMBER` `'BROWSER'`+`'GENIE'` rows share the same `DELETE client_kind <> 'BROWSER'` before `'BROWSER'` ordering.
+2. **Parent Remediation & Fresh Targeted Recheck (`PASS`):**
+   - Resolved **Medium #1** via an explicit `Topology delta reconciliation (EXECUTION.md §6)` section in `docs/OPERATIONS.md`, historical header in `render.yaml`, and reconciled references in `docs/HANDOFF.md` & `docs/WORK.md`.
+   - Resolved **Medium #2** by relabeling `docs/WORK.md` `a95beff` pre-deployment recovery notes as historical/superseded.
+   - Resolved **Low #3 & #4** in `README.md`, `docs/HANDOFF.md`, and `docs/WALKTHROUGH.md`.
+   - Resolved **Low #5** by removing the redundant `credential` nulling loop in `packages/db/src/memory-store.ts` `purgeEntireOwnerInOrder`.
+   - Parent re-ran `npm run verify:docs` (`exit 0`, `28/28` `F003` hashes, `22/22` diagrams), `npm run typecheck`, `npm run build`, and all `30/30` offline Vitest suites (`146/146` tests pass; `[HARDEN BENCHMARK] reads(n=100) mean=22.36ms p95=34.06ms | writes(n=50) mean=16.45ms p95=24.02ms`).
+   - A **fresh** read-only targeted recheck reviewer verified all five remediations cleanly (`verify:docs` exit 0, `typecheck` exit 0, `tests/workstreams/db` `8/8` pass, `30/30` `146/146` offline log verified) and returned **PASS**.
+3. **Disposition:** **`RELEASE` (Phases 15–17) promoted to `VERIFIED`; Phases 0–17 complete under baseline `F003`.**

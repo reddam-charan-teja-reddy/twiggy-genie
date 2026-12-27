@@ -1,18 +1,29 @@
 # Twiggy Genie operations
 
-**Phase 15 Cloud Run deployment & `LIVE-DB` / `LIVE-MCP` verified, 27 December 2026.** The owner selected Google Cloud Run (`asia-southeast1`, zero-cost scale-to-zero `--min-instances=0 --max-instances=1`) and Neon PostgreSQL `17.12` (`ap-southeast-1`, isolated `twiggy_genie` database) in place of the initial Render + Supabase-DB proposal, while retaining Supabase Auth (`https://ggkrwoqwjcjxblziyqfk.supabase.co`). Preserve [F003](baselines/F003.md) and review the topology delta under [EXECUTION §6](EXECUTION.md) at Phase 17 closure.
+**Phases 15–17 Cloud Run deployment, `LIVE-DB`, `LIVE-MCP`, and `$0` `LIVE-GEMINI` verified, 27 December 2026.** The owner selected Google Cloud Run (`asia-southeast1`, zero-cost scale-to-zero `--min-instances=0 --max-instances=1`) and Neon PostgreSQL `17.12` (`ap-southeast-1`, isolated `twiggy_genie` database) in place of the initial Render + Supabase-DB proposal, while retaining Supabase Auth (`https://ggkrwoqwjcjxblziyqfk.supabase.co`) and an unbilled Gemini Free Tier project (`twiggy-genie-free-27`). The topology delta is reconciled below under [EXECUTION §6](EXECUTION.md) while preserving [F003](baselines/F003.md).
+
+## Topology delta reconciliation (`EXECUTION.md §6`)
+
+| Component | Frozen `F001` / `PREFREEZE.md §2` proposal | Phase 15–17 release deployment | Justification & invariant parity |
+| --- | --- | --- | --- |
+| App hosting | Render `0.5c-512mb` starter web service (`render.yaml` preserved as optional/superseded blueprint) | Google Cloud Run `asia-southeast1` (`1 vCPU`, `512 MiB`, `--min-instances=0`, `--max-instances=1`, `--no-invoker-iam-check`, rev `twiggy-genie-00007-b98`) | Zero-spend scale-to-zero approved by owner; durable `next_due_at` order catch-up on wake preserves the sleep/wake simulator contract (`LIVE-MCP` + `TRACK` verified); no contract or schema change. |
+| Relational DB | Supabase PostgreSQL 17 | Neon PostgreSQL `17.12` (`ap-southeast-1`, isolated `twiggy_genie` DB) | Same PostgreSQL 17 engine, `001_initial_schema.sql` / `002_indexes.sql` DDL, `pg_advisory_xact_lock`, and FK-safe retention (`LIVE-DB` `2/2` pass). |
+| Auth verifier | Supabase Auth | Supabase Auth (`https://ggkrwoqwjcjxblziyqfk.supabase.co`) | Unchanged (`403` -> `UNAUTHENTICATED` verified against `SupabaseProviderVerifier`). |
+| Model provider | Gemini 3.1 Flash-Lite (`₹4,000` budget ceiling) | `gemini-3.1-flash-lite` in unbilled GCP project `twiggy-genie-free-27` (`$0` Free Tier) | Avoided prepaid billing (`project-0e1550ca-a541-4456-b73` HTTP `402` / `gen-lang-client-0821936526` excluded); kept pinned model ID and ₹0 billed spend. |
+
+No API contract (`v1.json`), SQL schema, or vendor-neutral architecture diagram (`ARCHITECTURE.md`, `docs/svg/system.svg`, `003-topology.md`) changed; `28/28` `F003` hashes remain intact.
 
 ## Live Cloud Run deployment (`project-0e1550ca-a541-4456-b73`)
 
 - **Canonical Service URL:** `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (alternate deterministic URL: `https://twiggy-genie-983951176609.asia-southeast1.run.app`; `PUBLIC_ORIGIN` and `MCP_ORIGIN` cover both origins and reject untrusted origins with `403`).
 - **Region & Scaling:** `asia-southeast1`, `--no-invoker-iam-check`, `--min-instances=0`, `--max-instances=1`, `--cpu=1`, `--memory=512Mi`, `--port=3000`.
-- **Verified Revision & Image:** `twiggy-genie-00003-d96` (`100%` traffic) running `asia-southeast1-docker.pkg.dev/project-0e1550ca-a541-4456-b73/cloud-run-source-deploy/twiggy-genie@sha256:3b862582bd2b441e326cbb80266cfeb10d4e167f6829b80d0ae0d0b3e88581fb` built from `Dockerfile` via `.gcloudignore` (excludes `.env`, `.git`, `node_modules/`, `dist/`, `tests/`).
+- **Verified Revision & Image:** `twiggy-genie-00007-b98` (`100%` traffic) running `asia-southeast1-docker.pkg.dev/project-0e1550ca-a541-4456-b73/cloud-run-source-deploy/twiggy-genie@sha256:5bd45e733af914fcacfad462563af5902f348b049255e9cdc0a1a1a5655f178e` built from `Dockerfile` via `.gcloudignore` (excludes `.env`, `.git`, `node_modules/`, `dist/`, `tests/`).
 - **Verified Remote Checks:**
   - `GET /` → `200 text/html` (built React UI).
   - `POST /api/eval/token` → `200`, `Cache-Control: no-store`; `Origin` guard returns `200` on allowed origins and `403` on `https://evil.example.com`.
   - `LIVE-MCP` (`tests/system/live-drivers.test.ts` + remote MCP SDK `2.6.0` `2025-11-25` E2E): `8` tools discovered, `D0001` (`₹343`) checkout `PLACED`, `D0002` `DIET_CONFLICT`, `D0010` `ALLERGEN_CONFLICT`, missing `confirmation_id` rejected, replay rejected (`ALREADY_PROCESSED`), `GET /api/v1/orders/:id/events` SSE `200 text/event-stream`, and `cancel_order` `CANCELLED`.
   - **Cloud Run GFE `/healthz` note:** Google Frontend reserves `/healthz` externally on `*.run.app` (returning Google `404` HTML externally while container `/healthz` remains `200` locally and inside Cloud Run). Verify external liveness with `GET /` and `POST /api/eval/token`.
-  - **Cloud Run Logs:** Inspected `stdout`/`stderr` logs via `gcloud logging read`; zero secrets, tokens, or private addresses leaked.
+  - **Cloud Run Logs:** Inspected `stdout`/`stderr` logs via `gcloud logging read` (`00006-bzj` clean, zero secrets/tokens leaked); verified `00007-b98` HTTP `200`/`403` and `LIVE-MCP` after deploying `deleteOwnerInFkOrder` FK cleanup fix (`packages/db/src/postgres-store.ts`).
 
 ## Local setup
 
@@ -36,7 +47,7 @@ Visit `http://127.0.0.1:3000/` and `GET /healthz` (`mode: "offline"` locally, `"
 | `PUBLIC_ORIGIN`, `MCP_ORIGIN` | Allowed HTTPS origins (`https://twiggy-genie-3ksbsy2dlq-as.a.run.app` and `https://twiggy-genie-983951176609.asia-southeast1.run.app`). |
 | `DATABASE_URL` | TLS Neon connection for the isolated `twiggy_genie` database. Startup applies migrations (`001_initial_schema.sql`, `002_indexes.sql`), seeds 120 restaurants / 3,000 dishes / 430 zero-spice rows, and runs retention cleanup. |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Optional member JWT verification (`GET /auth/v1/user`). Omitting either selects `LocalProviderVerifier`. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Requires a funded or active free-tier key for `gemini-3.1-flash-lite` (current key on `project-0e1550ca-a541-4456-b73` returns HTTP `402` prepayment depleted; `LIVE-GEMINI` and Phase 16 live evals remain blocked). |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Active restricted key for `gemini-3.1-flash-lite` in unbilled GCP project `twiggy-genie-free-27` (`$0` Free Tier; owner forbade using `gen-lang-client-0821936526` or prepaying credits on `project-0e1550ca-a541-4456-b73`). Verified in `LIVE-GEMINI` and `scripts/eval-live.mjs`. |
 | `TEST_DATABASE_URL`, `TWIGGY_LIVE_URL` | Test runner variables only. Keep `TEST_DATABASE_URL` isolated from judging data because `tests/system/live-postgres.test.ts` executes future-dated `runRetentionCleanup`. |
 
 Never commit `.env`, print credentials, or expose secrets in container build layers or logs.
@@ -45,11 +56,12 @@ Never commit `.env`, print credentials, or expose secrets in container build lay
 
 ```powershell
 # Load local gitignored .env into process env first, then:
-npx.cmd vitest run tests/system/live-drivers.test.ts -t "LIVE-DB|LIVE-MCP"
+npx.cmd vitest run tests/system/live-drivers.test.ts
 npx.cmd vitest run tests/system/live-postgres.test.ts
+node scripts/eval-live.mjs --delayMs=4200
 ```
 
-`LIVE-GEMINI` inside `tests/system/live-drivers.test.ts` requires an active `GEMINI_API_KEY` returning `200` from `generativelanguage.googleapis.com`.
+All three live drivers (`LIVE-DB`, `LIVE-MCP`, `LIVE-GEMINI`) execute against Neon PostgreSQL 17.12, Cloud Run (`TWIGGY_LIVE_URL`), and unbilled Gemini Free Tier (`gemini-3.1-flash-lite`).
 
 ## Rollback procedure
 
@@ -58,7 +70,7 @@ npx.cmd vitest run tests/system/live-postgres.test.ts
 
 ```powershell
 gcloud run revisions list --service=twiggy-genie --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --region=asia-southeast1 --limit=10 --quiet
-gcloud run services update-traffic twiggy-genie --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --region=asia-southeast1 --to-revisions=twiggy-genie-00002-2np=100 --quiet
+gcloud run services update-traffic twiggy-genie --project=project-0e1550ca-a541-4456-b73 --configuration=twiggy-genie --region=asia-southeast1 --to-revisions=twiggy-genie-00006-bzj=100 --quiet
 ```
 
 3. Re-run `LIVE-MCP` (`tests/system/live-drivers.test.ts -t "LIVE-MCP"`), `GET /`, `Origin` negative control (`403`), and order SSE verification before resuming evaluation.

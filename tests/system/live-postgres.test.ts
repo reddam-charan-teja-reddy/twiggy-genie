@@ -269,7 +269,9 @@ describe('LIVE-DB · PostgreSQL 17 Migrations, Seed, E2E Commerce, Races & FK-Sa
       expect(finalPlaced.body.outcome).toBe('PLACED');
       expect(finalPlaced.body.order.totals.total).toBe(2114);
 
-      // 5. FK-safe retention cleanup on far-future timestamp
+      // 5. FK-safe retention cleanup (including GENIE credential cleanup against credential_check)
+      const genieConv = await app.ports.genie.createConversation(actor);
+      await app.identityService.createGenieCredential(actor, genieConv.conversation_id);
       const futureIso = new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString();
       const retention = await (app.db as DbStoreContract).runRetentionCleanup(futureIso);
       expect(retention.purge.evalAccountsPurged).toBeGreaterThanOrEqual(2);
