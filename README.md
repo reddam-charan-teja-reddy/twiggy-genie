@@ -8,7 +8,7 @@ Twiggy Genie serves a synthetic 6-city restaurant catalogue (**120 restaurants**
 3. **Genie Streaming Web App (`/`)** — React 19 + SSE streaming chat powered by `gemini-3.1-flash-lite`, displaying live tool traces, live cart updates, multi-step modal confirmation (`> ₹2,000` re-approval), live order tracking, and **Hinglish ordering** (`BONUS-01`).
 
 > **Live Deployment & Public Repo**
-> - **Web App & Chat UI:** [`https://twiggy-genie-3ksbsy2dlq-as.a.run.app`](https://twiggy-genie-3ksbsy2dlq-as.a.run.app) *(Google Cloud Run `asia-southeast1`, rev `twiggy-genie-00012-gr7`, scale-to-zero `--min-instances=0` — first request may take ~2–4s on cold wake; simulated delivery only)*
+> - **Web App & Chat UI:** [`https://twiggy-genie-3ksbsy2dlq-as.a.run.app`](https://twiggy-genie-3ksbsy2dlq-as.a.run.app) *(Google Cloud Run `asia-southeast1`, rev `twiggy-genie-00015-m2n`, scale-to-zero `--min-instances=0` — first request may take ~2–4s on cold wake; simulated delivery only)*
 > - **Remote MCP Endpoint:** `https://twiggy-genie-3ksbsy2dlq-as.a.run.app/mcp` *(Streamable HTTP `2025-11-25` & `2025-06-18`)*
 > - **Evaluator Token Bootstrap:** `POST https://twiggy-genie-3ksbsy2dlq-as.a.run.app/api/eval/token`
 > - **Source & CI:** [`reddam-charan-teja-reddy/twiggy-genie`](https://github.com/reddam-charan-teja-reddy/twiggy-genie) · [GitHub Actions CI](https://github.com/reddam-charan-teja-reddy/twiggy-genie/actions/workflows/ci.yml) · [Detailed Design (`ARCHITECTURE.md`)](ARCHITECTURE.md)
@@ -142,10 +142,10 @@ flowchart TB
 | **M1 · Auth & Data Model** | 10 | 17-relation PostgreSQL 17 DDL ([001_initial_schema.sql](packages/db/migrations/001_initial_schema.sql), [002_indexes.sql](packages/db/migrations/002_indexes.sql)), `SupabaseProviderVerifier` + `LocalProviderVerifier` + 1-click demo diner + isolated `/api/eval/token` ([identity/src/index.ts](packages/identity/src/index.ts)), owner locks & FK-safe cleanup. Tested in [`identity-profile.test.ts`](tests/workstreams/id/identity-profile.test.ts) & [`live-postgres.test.ts`](tests/system/live-postgres.test.ts). |
 | **M2 · Commerce API** | 15 | Cuisine/veg/price/rating/ETA filters (`prep_minutes + distance/20kmh`), closed-restaurant `CLOSED` enforcement, single-restaurant `SWITCH`, 430 `spice_level=0` rows preserved, atomic simulator `advanceDue` / `cancelOrder` ([catalogue](packages/catalogue/src/index.ts), [cart](packages/cart/src/evaluate.ts), [orders](packages/orders/src/index.ts)). |
 | **M3 · MCP Server** | 20 | Streamable HTTP `/mcp` (`2025-11-25` & `2025-06-18`) via `@modelcontextprotocol/server` v2.6.0 ([server/src/mcp.ts](packages/server/src/mcp.ts)), 8 strict Zod tools (`additionalProperties: false`), `structuredContent`, cross-user isolation, `ALREADY_PROCESSED` replay guard. Tested in [`mcp-sdk-interoperability.test.ts`](tests/contract/mcp-sdk-interoperability.test.ts) & [`live-drivers.test.ts`](tests/system/live-drivers.test.ts). |
-| **M4 · Genie Agent** | 20 | Multi-turn `DISCOVER`/`MENU`/`SELECT`/`ADD`/`SET`/`REMOVE`/`SWAP`/`CHECKOUT_REQUEST`/`TRACK`/`CANCEL_REQUEST`, clarifications, modal question display attestation (`/displayed`), `STATUS` uncertain-commit recovery, streaming UI ([genie](packages/genie/src/controller.ts), [web](packages/web/src/App.tsx)). Tested in [`conversation-matrix.test.ts`](tests/system/conversation-matrix.test.ts) (`C01`–`C30`) & [`web-ui.browser.test.ts`](tests/workstreams/web/web-ui.browser.test.ts). |
+| **M4 · Genie Agent** | 20 | Multi-turn `DISCOVER`/`MENU`/`SELECT`/`ADD`/`SET`/`REMOVE`/`SWAP`/`CHECKOUT_REQUEST`/`TRACK`/`CANCEL_REQUEST`, `recentTurns` short-term memory, meal/light/mild query normalization & grounded recommendations, non-sticky cuisine switches, same-turn `/mcp` client reuse, clarifications, modal question display attestation (`/displayed`), `STATUS` uncertain-commit recovery, streaming UI ([genie](packages/genie/src/controller.ts), [web](packages/web/src/App.tsx)). Tested in [`conversation-matrix.test.ts`](tests/system/conversation-matrix.test.ts) (`C01`–`C30`), [`genie-controller.test.ts`](tests/workstreams/genie/genie-controller.test.ts), & [`web-ui.browser.test.ts`](tests/workstreams/web/web-ui.browser.test.ts). |
 | **M5 · Code Guardrails** | 15 | Pure policy checks ([catalogue/src/policy.ts](packages/catalogue/src/policy.ts)): canonical allergens, `veg`/`jain`/`eggetarian`/`nonveg`, strict `<` vs inclusive `<=`, `>₹2,000` `HIGH` challenge, `get_menu` injection scrubbing, 20x concurrency barriers. Tested in [`mcp-adversarial-matrix.test.ts`](tests/system/mcp-adversarial-matrix.test.ts) (`S01`–`S30`) & [`buy-gate.test.ts`](tests/integration/buy-gate.test.ts). |
 | **M6 · Evals** | 10 | Live runner ([`scripts/eval-live.mjs`](scripts/eval-live.mjs)), offline diagnostic ([`scripts/eval-offline.mjs`](scripts/eval-offline.mjs)), shared strict constraint oracle ([`packages/obs/src/constraints.ts`](packages/obs/src/constraints.ts)), budget/cost tracker ([`packages/obs/src/metrics.ts`](packages/obs/src/metrics.ts)). |
-| **Engineering** | 10 | Modular 13-package TypeScript (`exactOptionalPropertyTypes: true`, `skipLibCheck: false`), Cloud Run + Neon PG 17 + GitHub Actions CI, `156/156` offline Vitest + `18/18` Playwright + `2/2` live PG + `3/3` live driver tests. |
+| **Engineering** | 10 | Modular 13-package TypeScript (`exactOptionalPropertyTypes: true`, `skipLibCheck: false`), Cloud Run + Neon PG 17 + GitHub Actions CI, `158/158` offline Vitest + `18/18` Playwright + `2/2` live PG + `3/3` live driver tests. |
 | **G1 / G3 / Bonus (+30)** | +30 | **`G1`** Streaming SSE turn events + live Activity trace; **`G3`** Pushed order SSE (`Last-Event-ID` resume); **`BONUS-01`** Live Hinglish ordering (`do kar do`, `moongfali nahi`, `₹300 se kam`, `Jain khana, dairy nahi`, `haan, lekin quantity badlo`). Tested in [`genie-hinglish.test.ts`](tests/workstreams/genie/genie-hinglish.test.ts) & [`extras-hinglish.browser.test.ts`](tests/system/extras-hinglish.browser.test.ts). *(Note: `G2` past-order preference memory `MEM-01` is intentionally deferred per [PREFREEZE.md](docs/PREFREEZE.md).)* |
 
 ---
@@ -199,12 +199,12 @@ Verify everything locally using Node `24.22.1` and npm `12.2.3`:
 ```bash
 # 1. Install, typecheck, and build server + React bundle
 npm ci --ignore-scripts
-npm run verify:docs      # OpenAPI/JSON Schema, links, DAG, 28 baseline hashes, 22 SVGs
+npm run verify:docs      # OpenAPI/JSON Schema, links, DAG, 28 baseline hashes, 23 SVGs
 npm run typecheck        # tsc --noEmit (strict, skipLibCheck: false, exactOptionalPropertyTypes: true)
 npm run build
 
 # 2. Run all offline tests & eval diagnostic (no credentials required)
-npm test                 # Vitest offline suite: 31/31 files, 156/156 tests (incl. latency benchmark)
+npm test                 # Vitest offline suite: 31/31 files, 158/158 tests (incl. latency benchmark)
 npm run test:browser     # Playwright desktop-1280 & mobile-320 (Edge on Windows or CHROME_PATH/Chromium)
 node scripts/eval-offline.mjs
 
@@ -218,9 +218,9 @@ node scripts/eval-live.mjs --delayMs=3600
 
 **Latest Observed Suite Verification:**
 - **`npm run verify:docs`:** Exited `0` (`18` paths, `21` ops, `40` schemas, `8` MCP tools, `28` frozen inputs, `23` diagrams incl. `readme-architecture.svg`).
-- **`npm test`:** **`31/31` files, `156/156` tests passed** (`[HARDEN BENCHMARK] reads(n=100) mean=28.47ms p95=51.94ms | writes(n=50) mean=25.10ms p95=63.83ms`).
-- **`npm run test:browser`:** **`18/18`** Playwright tests (`desktop-1280` & `mobile-320`, including stale-card cleanup, `Start new order` reset, Hinglish UI, `> ₹2,000` confirmation, and Email/1-click login) passed (`21.8s`).
-- **`npm run test:live`:** **`2/2`** (`live-postgres.test.ts` on Neon PG 17.12, `98.8s`) + **`3/3`** (`live-drivers.test.ts`: `LIVE-DB` `611ms`, `LIVE-MCP` `1479ms`, `LIVE-GEMINI` `985ms`) against Cloud Run & Neon.
+- **`npm test`:** **`31/31` files, `158/158` tests passed** (`[HARDEN BENCHMARK] reads(n=100) mean=19.65ms p95=32.26ms | writes(n=50) mean=18.12ms p95=30.85ms`).
+- **`npm run test:browser`:** **`18/18`** Playwright tests (`desktop-1280` & `mobile-320`, including stale-card cleanup, `Start new order` reset, Hinglish UI, `> ₹2,000` confirmation, and Email/1-click login) passed (`21.0s`).
+- **`npm run test:live`:** **`5/5` passed** (`82.74s`) — **`2/2`** (`live-postgres.test.ts` on Neon PG 17.12, `81.69s`) + **`3/3`** (`live-drivers.test.ts`: `LIVE-DB` `580ms`, `LIVE-MCP` `1803ms`, `LIVE-GEMINI` `1348ms`) against Cloud Run `twiggy-genie-00015-m2n` & Neon.
 
 ---
 

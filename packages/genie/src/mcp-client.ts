@@ -79,6 +79,8 @@ export class GenieMcpSession {
   private callsUsed = 0;
   private readonly deadlineMs: number;
   readonly traces: GenieToolTraceEntry[] = [];
+  private activeClient: Client | null = null;
+  private activeQuestionKey: string | undefined;
 
   constructor(
     private readonly getMcpUrl: () => Promise<string>,
@@ -196,11 +198,22 @@ export class GenieMcpSession {
     }
   }
 
-  private async executeSingleMcpCall<T>(
-    name: GenieToolTraceEntry['name'],
-    args: Record<string, unknown>,
-    questionIdOverride?: string
-  ): Promise<T> {
+  async close(): Promise<void> {
+    if (this.activeClient) {
+      const client = this.activeClient;
+      this.activeClient = null;
+      this.activeQuestionKey = undefined;
+      await client.close().catch(() => undefined);
+    }
+  }
+
+  private async ensureClient(questionIdOverride?: string): Promise<Client> {
+    const qid = questionIdOverride ?? this.context.questionId;
+    if (this.activeClient && this.activeQuestionKey === qid) {
+      return this.activeClient;
+    }
+    await this.close();
+
     const mcpUrl = await this.getMcpUrl();
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.bearerToken}`,
@@ -209,7 +222,6 @@ export class GenieMcpSession {
     if (this.context.turnId !== undefined) {
       headers['Twiggy-Turn'] = this.context.turnId;
     }
-    const qid = questionIdOverride ?? this.context.questionId;
     if (qid !== undefined) {
       headers['Twiggy-Question'] = qid;
     }
@@ -218,9 +230,19 @@ export class GenieMcpSession {
     const transport = new StreamableHTTPClientTransport(new URL(mcpUrl), {
       requestInit: { headers }
     });
+    await client.connect(transport);
+    this.activeClient = client;
+    this.activeQuestionKey = qid;
+    return client;
+  }
 
+  private async executeSingleMcpCall<T>(
+    name: GenieToolTraceEntry['name'],
+    args: Record<string, unknown>,
+    questionIdOverride?: string
+  ): Promise<T> {
     try {
-      await client.connect(transport);
+      const client = await this.ensureClient(questionIdOverride);
       const res = await client.callTool({ name, arguments: args });
 
       if (res.isError) {
@@ -250,11 +272,10 @@ export class GenieMcpSession {
       if (err instanceof DomainError) {
         throw err;
       }
+      await this.close();
       throw new DomainError('TEMPORARY_FAILURE', `MCP transport error calling ${name}`, {
         cause: err
       });
-    } finally {
-      await client.close().catch(() => undefined);
     }
   }
 }

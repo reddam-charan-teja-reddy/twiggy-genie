@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApplication } from '../../../packages/app/src/index.js';
+import { GenieMcpSession } from '../../../packages/genie/src/mcp-client.js';
 import type { HttpServerInstance } from '../../../packages/server/src/index.js';
 import { FakeClock } from '../../harness/clock.js';
 import { FakeModelInterpreter } from '../../harness/fake-model.js';
@@ -575,5 +576,132 @@ describe('TGENIE · Controller state machine, question binding, private challeng
     );
     expect(capped.restrictions?.max_total).toBe(350);
     expect(capped.restrictions?.exclusive).toBe(true);
+  });
+
+  it('resolves "Get me something light for dinner" using profile diet, gives grounded reasons, passes recentTurns, and drops stale cuisine on new search', async () => {
+    const model = new FakeModelInterpreter();
+    // Turn 1: model over-clarifies despite clear meal intent + saved veg/peanut profile
+    model.enqueueProposal({ intent: 'CLARIFY', source_spans: ['light', 'dinner'] });
+    // Turn 2: cuisine search sets South Indian
+    model.enqueueProposal({
+      intent: 'DISCOVER',
+      restrictions: { cuisine: 'South Indian' },
+      source_spans: ['south indian']
+    });
+    // Turn 3: switching topic to egg dishes should NOT remain trapped by South Indian cuisine
+    model.enqueueProposal({
+      intent: 'DISCOVER',
+      criteria: { query: 'egg' },
+      source_spans: ['egg']
+    });
+
+    const custom = createApplication({ clock, modelInterpreter: model });
+    await custom.seedCatalogueFromDataset();
+    try {
+      const { token } = await custom.identityService.issueEvaluation({
+        diet: 'eggetarian',
+        city: 'Chennai',
+        allergens: ['peanut'],
+        budget: 500
+      });
+      const actor = await custom.identityService.authenticateBearer(token);
+      const conv = await custom.ports.genie.createConversation(actor);
+
+      // Turn 1: "Get me something light for dinner" -> curated options + grounded explanation (no clarify)
+      const ev1 = await custom.ports.genie.submitTurn(actor, conv.conversation_id, {
+        client_turn_key: 'light-dinner-1',
+        input: { text: 'Get me something light for dinner' }
+      });
+      const opts1 = ev1.find((e) => e.type === 'options')?.payload.items ?? [];
+      expect(opts1.length).toBeGreaterThan(0);
+      expect(opts1[0]!.dish.spice_level).toBeLessThanOrEqual(2);
+      const reply1 = ev1
+        .filter((e) => e.type === 'text_delta')
+        .map((e) => e.payload.text)
+        .join(' ');
+      expect(reply1).toMatch(/Found \d+ option/i);
+      expect(reply1).toMatch(/spice|ETA|light|peanut-free/i);
+
+      // Turn 2: check recentTurns is forwarded to ModelInterpreterPort
+      await custom.ports.genie.submitTurn(actor, conv.conversation_id, {
+        client_turn_key: 'cuisine-2',
+        input: { text: 'show south indian options' }
+      });
+      expect(model.observedPrompts[1]?.recentTurns?.length).toBeGreaterThanOrEqual(2);
+      expect(model.observedPrompts[1]?.recentTurns?.[0]?.text).toContain('light for dinner');
+
+      // Turn 3: switching to egg dishes drops sticky South Indian filter cleanly
+      const ev3 = await custom.ports.genie.submitTurn(actor, conv.conversation_id, {
+        client_turn_key: 'egg-switch-3',
+        input: { text: 'show egg dishes instead' }
+      });
+      const opts3 = ev3.find((e) => e.type === 'options')?.payload.items ?? [];
+      expect(opts3.length).toBeGreaterThan(0);
+      expect(opts3.some((o) => /egg/i.test(o.dish.name))).toBe(true);
+    } finally {
+      await custom.close();
+    }
+  });
+
+  it('closes GenieMcpSession after trackOrder in getConversation for PLACED orders', async () => {
+    const custom = createApplication({ clock });
+    await custom.seedCatalogueFromDataset();
+    try {
+      const { token } = await custom.identityService.issueEvaluation({
+        diet: 'veg',
+        city: 'Bengaluru',
+        allergens: [],
+        budget: 500
+      });
+      const actor = await custom.identityService.authenticateBearer(token);
+      const conv = await custom.ports.genie.createConversation(actor);
+      await custom.ports.genie.submitTurn(actor, conv.conversation_id, {
+        client_turn_key: 'close-order-1',
+        input: { text: 'add D0001' }
+      });
+      const revEvents = await custom.ports.genie.submitTurn(actor, conv.conversation_id, {
+        client_turn_key: 'close-order-2',
+        input: { text: 'review order' }
+      });
+      const qEv = revEvents.find((e) => e.type === 'question');
+      expect(qEv).toBeDefined();
+      const qId = qEv!.payload.question_id;
+      await custom.ports.genie.acknowledgeDisplayed(actor, conv.conversation_id, qId);
+      const placeEvents = await custom.ports.genie.submitTurn(actor, conv.conversation_id, {
+        client_turn_key: 'close-order-3',
+        question_id: qId,
+        input: { action: 'ANSWER', payload: { yes: true } }
+      });
+      expect(placeEvents.some((e) => e.type === 'order')).toBe(true);
+
+      const lifecycle: string[] = [];
+      const origTrack = GenieMcpSession.prototype.trackOrder;
+      const origClose = GenieMcpSession.prototype.close;
+      const tSpy = vi.spyOn(GenieMcpSession.prototype, 'trackOrder').mockImplementation(async function (
+        this: GenieMcpSession,
+        orderId: string
+      ) {
+        lifecycle.push('trackOrder:start');
+        const out = await origTrack.call(this, orderId);
+        lifecycle.push('trackOrder:end');
+        return out;
+      });
+      const cSpy = vi.spyOn(GenieMcpSession.prototype, 'close').mockImplementation(async function (
+        this: GenieMcpSession
+      ) {
+        lifecycle.push('close');
+        return origClose.call(this);
+      });
+      try {
+        const fetched = await custom.ports.genie.getConversation(actor, conv.conversation_id);
+        expect(fetched.checkout?.state).toBe('PLACED');
+        expect(lifecycle).toEqual(['close', 'trackOrder:start', 'trackOrder:end', 'close']);
+      } finally {
+        tSpy.mockRestore();
+        cSpy.mockRestore();
+      }
+    } finally {
+      await custom.close();
+    }
   });
 });

@@ -49,4 +49,5 @@ it('removes generic dish suffixes in model discovery without changing a named di
   });
   expect(normalize('egg dish')).toMatchObject({ criteria: { query: 'egg', max_price: 400 } });
   expect(normalize('egg biryani')).toMatchObject({ criteria: { query: 'egg biryani' } });
+  expect((normalize('light dinner') as { criteria?: { query?: string } }).criteria?.query).toBeUndefined();
 });

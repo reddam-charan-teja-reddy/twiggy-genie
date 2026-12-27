@@ -516,95 +516,99 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
       }
 
       const mcp = await issueGenieMcpSession(actor, conversationId);
-      const reconciliation = await reconcileUnresolvedTurns(actor, conversationId, mcp);
-      const cart = await mcp.viewCart();
+      try {
+        const reconciliation = await reconcileUnresolvedTurns(actor, conversationId, mcp);
+        const cart = await mcp.viewCart();
 
-      const snapshot = await db.read(async (tx) => {
-        const conv = await tx.getConversationById(actor.owner, conversationId);
-        if (!conv) {
-          throw new DomainError('NOT_FOUND', 'Conversation not found');
+        const snapshot = await db.read(async (tx) => {
+          const conv = await tx.getConversationById(actor.owner, conversationId);
+          if (!conv) {
+            throw new DomainError('NOT_FOUND', 'Conversation not found');
+          }
+          const turns = await tx.listTurnsByConversation(actor.owner, conversationId);
+          const activeQ = conv.currentQuestionId
+            ? await tx.getQuestionById(actor.owner, conv.currentQuestionId)
+            : null;
+          const activePreview =
+            activeQ !== null ? await tx.getPreviewById(actor.owner, activeQ.previewId) : null;
+          return { conv, turns, activeQ, activePreview };
+        });
+
+        const nowMs = clock.nowMs();
+        let pendingQuestion: Question | undefined;
+
+        if (!reconciliation.unknownAttempt && !reconciliation.placedOrder && snapshot.activeQ && snapshot.activePreview) {
+          const q = snapshot.activeQ;
+          const preview = snapshot.activePreview;
+          const isStillOpen =
+            (q.status === 'PENDING' || q.status === 'DISPLAYED') &&
+            nowMs < Date.parse(q.expiresAt) &&
+            nowMs < Date.parse(preview.expiresAt) &&
+            (preview.stage === 'NEED_BUDGET' ||
+              preview.stage === 'NEED_NORMAL' ||
+              preview.stage === 'NEED_HIGH') &&
+            cart.ref !== null &&
+            cart.ref.cart_id === preview.cartId &&
+            cart.ref.cart_rev === preview.cartRev &&
+            !cart.review_required;
+
+          if (!isStillOpen) {
+            await invalidateLostChallengeQuestion(actor.owner, conversationId, q, preview);
+          } else if (preview.challengeDigest !== null && !challengeSlots.has(q.id)) {
+            // Lost private challenge slot after restart -> invalidate before soliciting answer
+            await invalidateLostChallengeQuestion(actor.owner, conversationId, q, preview);
+          } else {
+            pendingQuestion = {
+              question_id: q.id,
+              step: q.step,
+              quote: buildPublicQuoteFromPreviewAndCart(preview, cart)
+            };
+          }
         }
-        const turns = await tx.listTurnsByConversation(actor.owner, conversationId);
-        const activeQ = conv.currentQuestionId
-          ? await tx.getQuestionById(actor.owner, conv.currentQuestionId)
-          : null;
-        const activePreview =
-          activeQ !== null ? await tx.getPreviewById(actor.owner, activeQ.previewId) : null;
-        return { conv, turns, activeQ, activePreview };
-      });
 
-      const nowMs = clock.nowMs();
-      let pendingQuestion: Question | undefined;
-
-      if (!reconciliation.unknownAttempt && !reconciliation.placedOrder && snapshot.activeQ && snapshot.activePreview) {
-        const q = snapshot.activeQ;
-        const preview = snapshot.activePreview;
-        const isStillOpen =
-          (q.status === 'PENDING' || q.status === 'DISPLAYED') &&
-          nowMs < Date.parse(q.expiresAt) &&
-          nowMs < Date.parse(preview.expiresAt) &&
-          (preview.stage === 'NEED_BUDGET' ||
-            preview.stage === 'NEED_NORMAL' ||
-            preview.stage === 'NEED_HIGH') &&
-          cart.ref !== null &&
-          cart.ref.cart_id === preview.cartId &&
-          cart.ref.cart_rev === preview.cartRev &&
-          !cart.review_required;
-
-        if (!isStillOpen) {
-          await invalidateLostChallengeQuestion(actor.owner, conversationId, q, preview);
-        } else if (preview.challengeDigest !== null && !challengeSlots.has(q.id)) {
-          // Lost private challenge slot after restart -> invalidate before soliciting answer
-          await invalidateLostChallengeQuestion(actor.owner, conversationId, q, preview);
-        } else {
-          pendingQuestion = {
-            question_id: q.id,
-            step: q.step,
-            quote: buildPublicQuoteFromPreviewAndCart(preview, cart)
-          };
-        }
-      }
-
-      let checkout: Conversation['checkout'] | undefined;
-      if (!pendingQuestion) {
-        if (reconciliation.unknownAttempt) {
-          checkout = { state: 'UNKNOWN' };
-        } else if (reconciliation.placedOrder) {
-          checkout = { state: 'PLACED', order: reconciliation.placedOrder };
-        } else {
-          const latestCheckoutTurn = [...snapshot.turns]
-            .reverse()
-            .find((t) => t.checkoutState !== null);
-          if (latestCheckoutTurn) {
-            if (latestCheckoutTurn.checkoutState === 'PLACED' && latestCheckoutTurn.resultingOrderId) {
-              try {
-                const order = await mcp.trackOrder(latestCheckoutTurn.resultingOrderId);
-                checkout = { state: 'PLACED', order };
-              } catch {
-                // Ignore if order lookup fails
+        let checkout: Conversation['checkout'] | undefined;
+        if (!pendingQuestion) {
+          if (reconciliation.unknownAttempt) {
+            checkout = { state: 'UNKNOWN' };
+          } else if (reconciliation.placedOrder) {
+            checkout = { state: 'PLACED', order: reconciliation.placedOrder };
+          } else {
+            const latestCheckoutTurn = [...snapshot.turns]
+              .reverse()
+              .find((t) => t.checkoutState !== null);
+            if (latestCheckoutTurn) {
+              if (latestCheckoutTurn.checkoutState === 'PLACED' && latestCheckoutTurn.resultingOrderId) {
+                try {
+                  const order = await mcp.trackOrder(latestCheckoutTurn.resultingOrderId);
+                  checkout = { state: 'PLACED', order };
+                } catch {
+                  // Ignore if order lookup fails
+                }
+              } else if (latestCheckoutTurn.checkoutState === 'RESOLVED') {
+                checkout = { state: 'NOT_PLACED' };
+              } else if (latestCheckoutTurn.checkoutState === 'UNKNOWN') {
+                checkout = { state: 'UNKNOWN' };
+              } else if (latestCheckoutTurn.checkoutState === 'PENDING') {
+                checkout = { state: 'PENDING' };
               }
-            } else if (latestCheckoutTurn.checkoutState === 'RESOLVED') {
-              checkout = { state: 'NOT_PLACED' };
-            } else if (latestCheckoutTurn.checkoutState === 'UNKNOWN') {
-              checkout = { state: 'UNKNOWN' };
-            } else if (latestCheckoutTurn.checkoutState === 'PENDING') {
-              checkout = { state: 'PENDING' };
             }
           }
         }
+
+        const out: Conversation = {
+          conversation_id: conversationId,
+          cart,
+          ...(snapshot.conv.currentTurnId !== null
+            ? { latest_turn_id: snapshot.conv.currentTurnId }
+            : {}),
+          ...(pendingQuestion !== undefined ? { pending_question: pendingQuestion } : {}),
+          ...(checkout !== undefined ? { checkout } : {})
+        };
+
+        return ConversationSchema.parse(out);
+      } finally {
+        await mcp.close();
       }
-
-      const out: Conversation = {
-        conversation_id: conversationId,
-        cart,
-        ...(snapshot.conv.currentTurnId !== null
-          ? { latest_turn_id: snapshot.conv.currentTurnId }
-          : {}),
-        ...(pendingQuestion !== undefined ? { pending_question: pendingQuestion } : {}),
-        ...(checkout !== undefined ? { checkout } : {})
-      };
-
-      return ConversationSchema.parse(out);
     },
 
     async submitTurn(
@@ -1422,6 +1426,24 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
           } else {
             const profile = await identityService.getProfile(actor);
             const cartNow = await mcp.viewCart();
+            const historyTurns = await db.read((tx) =>
+              tx.listTurnsByConversation(actor.owner, conversationId)
+            );
+            const recentTurns: Array<{ role: 'diner' | 'genie'; text: string }> = [];
+            for (const ht of historyTurns.filter((t) => t.id !== turn.id && t.state === 'COMPLETE').slice(-2)) {
+              const userPrompt = (ht.inputText ?? '').trim();
+              if (userPrompt) {
+                recentTurns.push({ role: 'diner', text: userPrompt.slice(0, 140) });
+              }
+              const genieText = ((ht.displayResult ?? []) as TurnEvent[])
+                .filter((e): e is Extract<TurnEvent, { type: 'text_delta' }> => e.type === 'text_delta')
+                .map((e) => e.payload.text)
+                .join(' ')
+                .trim();
+              if (genieText) {
+                recentTurns.push({ role: 'genie', text: genieText.slice(0, 160) });
+              }
+            }
 
             const modelCtx: Parameters<ModelInterpreterPort['interpret']>[0] = {
               userText,
@@ -1433,6 +1455,7 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                 dish_id: o.dish.dish_id,
                 name: o.dish.name
               })),
+              ...(recentTurns.length > 0 ? { recentTurns } : {}),
               ...(cartNow.restaurant && cartNow.lines.length > 0
                 ? {
                     cartSummary: {
@@ -1471,10 +1494,20 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
               proposal = fb.proposal;
             }
 
-            // A dietary requirement and meal type suffice to show choices. Do
-            // not turn an ambiguous follow-up into a cart mutation.
-            if (proposal.intent === 'CLARIFY' && !cartNow.lines.length && !refs.displayedOptions?.length &&
-                analysis.detectedTask.diet && /\b(?:breakfast|lunch|dinner|meal|food|khana)\b/i.test(userText)) {
+            // Meal, lightness, speed or diet cues with saved profile suffice to show choices. Do
+            // not bounce clear meal requests with an unnecessary clarifying question.
+            if (
+              proposal.intent === 'CLARIFY' &&
+              !cartNow.lines.length &&
+              !refs.displayedOptions?.length &&
+              !/^(?:something\s+nice|anything|surprise\s+me|what\s+should\s+i\s+eat)\s*[.?!]*$/i.test(
+                userText.trim()
+              ) &&
+              (analysis.detectedTask.diet !== undefined ||
+                /\b(?:breakfast|lunch|dinner|meal|snack|light|healthy|quick|fast|mild|spicy|food|khana)\b/i.test(
+                  userText
+                ))
+            ) {
               const candidate = (await fallbackInterpreter.interpret(modelCtx)).proposal;
               if (candidate.intent === 'DISCOVER') proposal = candidate;
             }
@@ -1486,11 +1519,21 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
               proposal = (await fallbackInterpreter.interpret(modelCtx)).proposal;
             }
 
-            // Merge deterministic constraints so model omissions never weaken safety
-            const mergedTask = mergeTasks(
+            // Merge deterministic constraints so model omissions never weaken safety, while allowing
+            // new discovery topics to replace stale cuisine filters when cart is empty.
+            const rawMergedTask = mergeTasks(
               mergeTasks(existingTask, proposal.restrictions),
               analysis.detectedTask
             );
+            const mergedTask: Task = { ...rawMergedTask };
+            if (
+              proposal.intent === 'DISCOVER' &&
+              cartNow.lines.length === 0 &&
+              proposal.restrictions?.cuisine === undefined &&
+              analysis.detectedTask.cuisine === undefined
+            ) {
+              delete mergedTask.cuisine;
+            }
 
             // Persist new task constraints onto active cart if cart exists and constraints tightened
             let latestCart = cartNow;
@@ -1580,20 +1623,45 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                 };
 
                 const searchOut = await mcp.searchRestaurants(searchInput);
-                const newOptions: DisplayedOptionRef[] = [];
-                let optNum = 0;
+                const rawCandidates: DisplayedOptionRef[] = [];
                 for (const group of searchOut.results) {
                   for (const dish of group.matches) {
-                    optNum += 1;
-                    newOptions.push({
-                      option_id: `opt_${optNum}`,
+                    rawCandidates.push({
+                      option_id: `opt_${rawCandidates.length + 1}`,
                       restaurant: group.restaurant,
                       dish
                     });
-                    if (newOptions.length >= 10) break;
                   }
-                  if (newOptions.length >= 10) break;
                 }
+
+                const wantsLight = /\b(?:light|healthy|salad|mild)\b/i.test(
+                  `${userText} ${proposal.comparison ?? ''}`
+                );
+                const wantsQuick = /\b(?:quick|fast|soon|hurry)\b/i.test(
+                  `${userText} ${proposal.comparison ?? ''}`
+                );
+                if (wantsLight || wantsQuick) {
+                  const scoreCandidate = (ref: DisplayedOptionRef): number => {
+                    let s = 0;
+                    if (wantsLight) {
+                      if (ref.dish.spice_level <= 2) s += 40;
+                      if (ref.restaurant.cuisine === 'Healthy' || ref.restaurant.cuisine === 'South Indian') s += 25;
+                      if (/\b(?:idli|upma|poha|khichdi|salad|sprouts|dosa|soup|vada)\b/i.test(ref.dish.name)) s += 20;
+                      if (ref.dish.price <= 300) s += 5;
+                    }
+                    if (wantsQuick && ref.dish.eta_minutes !== null) {
+                      s += Math.max(0, 60 - ref.dish.eta_minutes);
+                    }
+                    return s;
+                  };
+                  rawCandidates.sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
+                }
+
+                const newOptions: DisplayedOptionRef[] = rawCandidates.slice(0, 10).map((c, idx) => ({
+                  option_id: `opt_${idx + 1}`,
+                  restaurant: c.restaurant,
+                  dish: c.dish
+                }));
 
                 await updateConversationRefsAndTask(
                   {
@@ -1656,9 +1724,24 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                   terminalStatus = 'waiting';
                 } else {
                   pushEvent({ type: 'options', payload: { items: newOptions } });
+                  const combinedExcluded = [
+                    ...new Set([...profile.allergens, ...(mergedTask.exclude_allergens ?? [])])
+                  ];
+                  const fitNote = [
+                    mergedTask.diet ?? profile.diet,
+                    ...combinedExcluded.map((a) => `${a}-free`),
+                    ...(wantsLight ? ['light/mild picks first'] : []),
+                    ...(wantsQuick ? ['fastest ETA first'] : []),
+                    ...(mergedTask.max_total !== undefined
+                      ? [`${mergedTask.exclusive ? 'under' : 'up to'} ₹${mergedTask.max_total}`]
+                      : [])
+                  ].join(', ');
                   const previewNames = newOptions
                     .slice(0, 3)
-                    .map((o, idx) => `${idx + 1}. ${o.dish.name} (${o.restaurant.name}) ₹${o.dish.price}`)
+                    .map((o, idx) => {
+                      const etaText = o.dish.eta_minutes !== null ? `, ~${o.dish.eta_minutes} min ETA` : '';
+                      return `${idx + 1}. ${o.dish.name} (${o.restaurant.name}) ₹${o.dish.price} [${o.dish.veg_type}, spice ${o.dish.spice_level}/5${etaText}]`;
+                    })
                     .join('; ');
                   const qtyNote =
                     proposal.quantity !== undefined
@@ -1666,7 +1749,9 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
                       : '';
                   pushEvent({
                     type: 'text_delta',
-                    payload: { text: `Found ${newOptions.length} option(s): ${previewNames}.${qtyNote}` }
+                    payload: {
+                      text: `Found ${newOptions.length} option(s) matching ${fitNote}: ${previewNames}.${qtyNote}`
+                    }
                   });
                   terminalStatus = 'complete';
                 }
@@ -2219,6 +2304,8 @@ export function createGenieService(deps: GenieServiceDeps): GenieControllerPort 
             ? 'I could not check that right now because the lookup timed out or failed transiently. Please try again.'
             : envelope.error.message;
         pushEvent({ type: 'text_delta', payload: { text: userMessage } });
+      } finally {
+        await mcp.close();
       }
 
       pushEvent({ type: 'done', payload: { status: terminalStatus } });

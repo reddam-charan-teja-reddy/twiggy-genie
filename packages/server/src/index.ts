@@ -189,20 +189,25 @@ export function createHttpServer(deps: HttpServerDeps): HttpServerInstance {
       };
     },
     async stop(): Promise<void> {
-      for (const closeStream of [...activeStreamClosers]) {
-        closeStream();
-      }
       if (!listener) {
+        for (const closeStream of [...activeStreamClosers]) {
+          closeStream();
+        }
         return;
       }
       const srv = listener;
       listener = null;
-      await new Promise<void>((resolve, reject) => {
+      const closePromise = new Promise<void>((resolve, reject) => {
         srv.close((err) => {
           if (err) reject(err);
           else resolve();
         });
       });
+      for (const closeStream of [...activeStreamClosers]) {
+        closeStream();
+      }
+      srv.closeIdleConnections?.();
+      await closePromise;
     }
   };
 }

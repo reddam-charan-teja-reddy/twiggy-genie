@@ -90,6 +90,7 @@ export interface ModelInterpreterPort {
     city: Profile['city'];
     displayedOptions: Array<{ option_id: string; dish_id: string; name: string }>;
     cartSummary?: { restaurant_name: string; lines: Array<{ dish_id: string; name: string; quantity: number }> };
+    recentTurns?: Array<{ role: 'diner' | 'genie'; text: string }>;
   }): Promise<{
     proposal: Proposal;
     usage?: { inputTokens: number; outputTokens: number; cachedTokens?: number };

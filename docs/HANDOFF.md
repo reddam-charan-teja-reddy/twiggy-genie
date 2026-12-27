@@ -1,6 +1,6 @@
 # Resume Twiggy Genie in a fresh chat
 
-**[R1 post-release correction](baselines/R1.md) on d1a5c46.** Phase 12 remains closed. See [WORK](WORK.md#r1-correction-baseline-on-f003--d1a5c46) for M4 and M6 scope. Offline and browser regressions passed. Cloud Run 00012-gr7 serves 100%. 156 offline and 18 browser tests passed. See README for live measurements. The owner stopped independent judging after 00010-jvw. No later score exists. Older entries below are historical. No topology, contract or diagram changes.
+**[R1 post-release correction](baselines/R1.md) updated past `aa893ba` (`M4` quality & `/mcp` client reuse polish).** Phase 12 remains closed. See [WORK](WORK.md) for current `R1+M4` scope. All `158/158` offline Vitest (`31/31` files), `18/18` Playwright (`21.0s`), and `5/5` `test:live` (`82.74s`) checks passed after the final code edit and Cloud Run `twiggy-genie-00015-m2n` (`100%` `LATEST`, `sha256:34c07e...`) deploy, plus live Chromium smoke (`3.4s` `"Get me something light for dinner"` -> `335ms` Select -> `1.55s` `"do kar do"` `Qty 2` ₹544). See [REVIEWS.md](REVIEWS.md) for the `37b922f5` audit and remediation (recheck subagent omitted per owner instruction). Older entries below are historical. No topology, contract or diagram changes.
 
 ## Instructions from the project owner
 
