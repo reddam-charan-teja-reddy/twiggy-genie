@@ -1,0 +1,3825 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Twiggy design candidate",
+    "version": "0.1.2"
+  },
+  "paths": {
+    "/api/eval/token": {
+      "post": {
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/session": {
+      "post": {
+        "parameters": [],
+        "security": [
+          {
+            "provider": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "headers": {
+              "X-CSRF-Token": {
+                "description": "Session-bound CSRF header value",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "Set-Cookie": {
+                "description": "Secure HttpOnly same-site twiggy_session",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Return current session status and recover CSRF header",
+            "headers": {
+              "X-CSRF-Token": {
+                "description": "Session-bound CSRF header value",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile": {
+      "get": {
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileWrite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/credentials": {
+      "post": {
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Credential"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/credentials/{credential_id}": {
+      "delete": {
+        "parameters": [
+          {
+            "name": "credential_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/restaurants/search": {
+      "post": {
+        "parameters": [
+          {
+            "name": "Twiggy-Conversation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Turn",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Question",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Results"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Search"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/restaurants/{restaurant_id}/menu": {
+      "post": {
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Conversation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Turn",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Question",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Menu"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cart/edits": {
+      "post": {
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Twiggy-Conversation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Turn",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Question",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cart": {
+      "get": {
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/previews": {
+      "post": {
+        "parameters": [
+          {
+            "name": "Twiggy-Conversation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Turn",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Question",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preview"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "post": {
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Twiggy-Conversation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Turn",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Question",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Place"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Twiggy-Conversation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Turn",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Twiggy-Question",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cancelled"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations": {
+      "post": {
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewConversation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{id}/turns": {
+      "post": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnEvent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Turn"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{id}/questions/{question_id}/displayed": {
+      "post": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Displayed"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}/events": {
+      "get": {
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEvent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "twiggy_session"
+      },
+      "provider": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "ProfileInput": {
+        "type": "object",
+        "properties": {
+          "diet": {
+            "enum": [
+              "veg",
+              "jain",
+              "eggetarian",
+              "nonveg"
+            ]
+          },
+          "city": {
+            "enum": [
+              "Bengaluru",
+              "Mumbai",
+              "Delhi",
+              "Hyderabad",
+              "Chennai",
+              "Pune"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "budget": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          }
+        },
+        "required": [
+          "diet",
+          "city",
+          "allergens",
+          "budget"
+        ],
+        "additionalProperties": false
+      },
+      "ProfileWrite": {
+        "type": "object",
+        "properties": {
+          "diet": {
+            "enum": [
+              "veg",
+              "jain",
+              "eggetarian",
+              "nonveg"
+            ]
+          },
+          "city": {
+            "enum": [
+              "Bengaluru",
+              "Mumbai",
+              "Delhi",
+              "Hyderabad",
+              "Chennai",
+              "Pune"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "budget": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lng": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "label",
+              "lat",
+              "lng"
+            ],
+            "additionalProperties": false
+          },
+          "expected_profile_rev": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "diet",
+          "city",
+          "allergens",
+          "budget"
+        ],
+        "additionalProperties": false
+      },
+      "Destination": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "simulated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "lat",
+          "lng",
+          "simulated"
+        ],
+        "additionalProperties": false
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "diet": {
+            "enum": [
+              "veg",
+              "jain",
+              "eggetarian",
+              "nonveg"
+            ]
+          },
+          "city": {
+            "enum": [
+              "Bengaluru",
+              "Mumbai",
+              "Delhi",
+              "Hyderabad",
+              "Chennai",
+              "Pune"
+            ]
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "budget": {
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "multipleOf": 0.01,
+                "maximum": 90071992547409.9
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Destination"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_rev": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "diet",
+          "city",
+          "allergens",
+          "budget",
+          "address",
+          "profile_rev"
+        ],
+        "additionalProperties": false
+      },
+      "Ref": {
+        "type": "object",
+        "properties": {
+          "cart_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cart_rev": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "cart_id",
+          "cart_rev"
+        ],
+        "additionalProperties": false
+      },
+      "Task": {
+        "type": "object",
+        "properties": {
+          "exclude_allergens": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "diet": {
+            "enum": [
+              "veg",
+              "jain",
+              "eggetarian",
+              "nonveg"
+            ]
+          },
+          "max_total": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          },
+          "exclusive": {
+            "type": "boolean",
+            "default": false
+          },
+          "max_eta": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "min_spice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "max_spice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "cuisine": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "exclusive": [
+            "max_total"
+          ]
+        }
+      },
+      "Restaurant": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "city": {
+            "enum": [
+              "Bengaluru",
+              "Mumbai",
+              "Delhi",
+              "Hyderabad",
+              "Chennai",
+              "Pune"
+            ]
+          },
+          "cuisine": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "is_open": {
+            "type": "boolean"
+          },
+          "open_hours": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "restaurant_id",
+          "name",
+          "city",
+          "cuisine",
+          "rating",
+          "is_open",
+          "open_hours"
+        ],
+        "additionalProperties": false
+      },
+      "Dish": {
+        "type": "object",
+        "properties": {
+          "dish_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "veg_type": {
+            "enum": [
+              "veg",
+              "egg",
+              "nonveg"
+            ]
+          },
+          "jain_friendly": {
+            "type": "boolean"
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "restaurant_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spice_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          },
+          "prep_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "eta_minutes": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dish_id",
+          "name",
+          "veg_type",
+          "jain_friendly",
+          "allergens",
+          "restaurant_id",
+          "spice_level",
+          "price",
+          "prep_minutes",
+          "rating",
+          "eta_minutes"
+        ],
+        "additionalProperties": false
+      },
+      "Line": {
+        "type": "object",
+        "properties": {
+          "dish_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "veg_type": {
+            "enum": [
+              "veg",
+              "egg",
+              "nonveg"
+            ]
+          },
+          "jain_friendly": {
+            "type": "boolean"
+          },
+          "allergens": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "unit_price": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          },
+          "line_total": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          }
+        },
+        "required": [
+          "dish_id",
+          "name",
+          "veg_type",
+          "jain_friendly",
+          "allergens",
+          "quantity",
+          "unit_price",
+          "line_total"
+        ],
+        "additionalProperties": false
+      },
+      "Totals": {
+        "type": "object",
+        "properties": {
+          "subtotal": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          },
+          "fees": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          },
+          "total": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          },
+          "currency": {
+            "enum": [
+              "INR"
+            ]
+          }
+        },
+        "required": [
+          "subtotal",
+          "fees",
+          "total",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "Cart": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restaurant": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Restaurant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "eta_minutes": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_required": {
+            "type": "boolean"
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "ref",
+          "restaurant",
+          "lines",
+          "totals",
+          "task",
+          "eta_minutes",
+          "review_required",
+          "violations"
+        ],
+        "additionalProperties": false
+      },
+      "Quote": {
+        "type": "object",
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cart": {
+            "$ref": "#/components/schemas/Cart"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "high_required": {
+            "type": "boolean"
+          },
+          "confirmation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "step": {
+            "enum": [
+              "BUDGET",
+              "NORMAL"
+            ]
+          },
+          "effective_diet_types": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "veg",
+                "egg",
+                "nonveg"
+              ]
+            }
+          },
+          "require_jain": {
+            "type": "boolean"
+          },
+          "exclude_allergens": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "expires_at",
+          "cart",
+          "address",
+          "high_required",
+          "confirmation_id",
+          "step",
+          "effective_diet_types",
+          "require_jain",
+          "exclude_allergens"
+        ],
+        "additionalProperties": false
+      },
+      "PublicQuote": {
+        "type": "object",
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cart": {
+            "$ref": "#/components/schemas/Cart"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "high_required": {
+            "type": "boolean"
+          },
+          "effective_diet_types": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "veg",
+                "egg",
+                "nonveg"
+              ]
+            }
+          },
+          "require_jain": {
+            "type": "boolean"
+          },
+          "exclude_allergens": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "expires_at",
+          "cart",
+          "address",
+          "high_required",
+          "effective_diet_types",
+          "require_jain",
+          "exclude_allergens"
+        ],
+        "additionalProperties": false
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "restaurant_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "restaurant_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "eta_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "enum": [
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "CANCELLED"
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "order_id",
+          "restaurant_id",
+          "restaurant_name",
+          "lines",
+          "totals",
+          "address",
+          "eta_minutes",
+          "placed_at",
+          "status",
+          "seq"
+        ],
+        "additionalProperties": false
+      },
+      "Edit": {
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "dish_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action": {
+                "enum": [
+                  "ADD"
+                ]
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 1
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "task": {
+                "$ref": "#/components/schemas/Task"
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "dish_id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": [
+                  "SET"
+                ]
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "dish_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "dish_id",
+              "quantity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": [
+                  "REMOVE"
+                ]
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "dish_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "dish_id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": [
+                  "SWAP"
+                ]
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "dish_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "replacement_dish_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "dish_id",
+              "replacement_dish_id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": [
+                  "SWITCH"
+                ]
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "dish_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "switch_confirmed": {
+                "const": true
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "dish_id",
+              "switch_confirmed"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": [
+                  "CLEAR"
+                ]
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "expected"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": [
+                  "ABANDON"
+                ]
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "end_task_confirmed": {
+                "const": true
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "end_task_confirmed"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": [
+                  "CONSTRAINTS"
+                ]
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "task": {
+                "$ref": "#/components/schemas/Task"
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "task"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Place": {
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "confirmation_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action": {
+                "enum": [
+                  "PLACE"
+                ]
+              },
+              "challenge": {
+                "type": "string",
+                "minLength": 1
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "confirmation_id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "confirmation_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action": {
+                "enum": [
+                  "BUDGET",
+                  "DECLINE"
+                ]
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "confirmation_id",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "confirmation_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action": {
+                "enum": [
+                  "HIGH"
+                ]
+              },
+              "challenge": {
+                "type": "string",
+                "minLength": 1
+              },
+              "request_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "confirmation_id",
+              "action",
+              "challenge"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "confirmation_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action": {
+                "enum": [
+                  "STATUS"
+                ]
+              }
+            },
+            "required": [
+              "confirmation_id",
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Decision": {
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "PLACED"
+                ]
+              },
+              "order": {
+                "$ref": "#/components/schemas/Order"
+              }
+            },
+            "required": [
+              "outcome",
+              "order"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "APPROVAL_REQUIRED"
+                ]
+              },
+              "confirmation_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "total": {
+                "type": "number",
+                "minimum": 0,
+                "multipleOf": 0.01,
+                "maximum": 90071992547409.9
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "step": {
+                "enum": [
+                  "BUDGET"
+                ]
+              }
+            },
+            "required": [
+              "outcome",
+              "confirmation_id",
+              "total",
+              "expires_at",
+              "step"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "APPROVAL_REQUIRED"
+                ]
+              },
+              "confirmation_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "total": {
+                "type": "number",
+                "minimum": 0,
+                "multipleOf": 0.01,
+                "maximum": 90071992547409.9
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "step": {
+                "enum": [
+                  "NORMAL",
+                  "HIGH"
+                ]
+              },
+              "challenge": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "outcome",
+              "confirmation_id",
+              "total",
+              "expires_at",
+              "step",
+              "challenge"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "UNKNOWN",
+                  "DECLINED",
+                  "NOT_PLACED"
+                ]
+              }
+            },
+            "required": [
+              "outcome"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "trace_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "retryable",
+              "trace_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "Search": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "city": {
+            "enum": [
+              "Bengaluru",
+              "Mumbai",
+              "Delhi",
+              "Hyderabad",
+              "Chennai",
+              "Pune"
+            ]
+          },
+          "cuisine": {
+            "type": "string",
+            "minLength": 1
+          },
+          "veg_only": {
+            "type": "boolean"
+          },
+          "max_price": {
+            "type": "number",
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "maximum": 90071992547409.9
+          },
+          "min_rating": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "max_eta": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "Results": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "restaurant": {
+                  "$ref": "#/components/schemas/Restaurant"
+                },
+                "matches": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Dish"
+                  }
+                }
+              },
+              "required": [
+                "restaurant",
+                "matches"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "results",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "MenuQuery": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "restaurant_id"
+        ],
+        "additionalProperties": false
+      },
+      "Menu": {
+        "type": "object",
+        "properties": {
+          "restaurant": {
+            "$ref": "#/components/schemas/Restaurant"
+          },
+          "dishes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Dish"
+            }
+          },
+          "next_cursor": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "restaurant",
+          "dishes",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "Empty": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "Preview": {
+        "type": "object",
+        "properties": {
+          "expected": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Track": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "additionalProperties": false
+      },
+      "Cancel": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "additionalProperties": false
+      },
+      "Cancelled": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "restaurant_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "restaurant_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Destination"
+          },
+          "eta_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "enum": [
+              "CANCELLED"
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "order_id",
+          "restaurant_id",
+          "restaurant_name",
+          "lines",
+          "totals",
+          "address",
+          "eta_minutes",
+          "placed_at",
+          "status",
+          "seq"
+        ],
+        "additionalProperties": false
+      },
+      "Question": {
+        "type": "object",
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "step": {
+            "enum": [
+              "BUDGET",
+              "NORMAL",
+              "HIGH"
+            ]
+          },
+          "quote": {
+            "$ref": "#/components/schemas/PublicQuote"
+          }
+        },
+        "required": [
+          "question_id",
+          "step",
+          "quote"
+        ],
+        "additionalProperties": false
+      },
+      "Turn": {
+        "type": "object",
+        "properties": {
+          "client_turn_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "input": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "SELECT"
+                    ]
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "option_id": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "option_id"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "EDIT"
+                    ]
+                  },
+                  "payload": {
+                    "$ref": "#/components/schemas/Edit"
+                  }
+                },
+                "required": [
+                  "action",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "REVIEW"
+                    ]
+                  },
+                  "payload": {
+                    "$ref": "#/components/schemas/Ref"
+                  }
+                },
+                "required": [
+                  "action",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "ANSWER"
+                    ]
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "yes": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "yes"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "TRACK",
+                      "CANCEL"
+                    ]
+                  },
+                  "payload": {
+                    "$ref": "#/components/schemas/Track"
+                  }
+                },
+                "required": [
+                  "action",
+                  "payload"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "question_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "client_turn_key",
+          "input"
+        ],
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "input": {
+              "required": [
+                "action"
+              ],
+              "properties": {
+                "action": {
+                  "enum": [
+                    "ANSWER"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "question_id"
+          ]
+        }
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cart": {
+            "$ref": "#/components/schemas/Cart"
+          },
+          "latest_turn_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pending_question": {
+            "$ref": "#/components/schemas/Question"
+          },
+          "checkout": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "PENDING",
+                      "UNKNOWN",
+                      "NOT_PLACED"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "PLACED"
+                    ]
+                  },
+                  "order": {
+                    "$ref": "#/components/schemas/Order"
+                  }
+                },
+                "required": [
+                  "state",
+                  "order"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "conversation_id",
+          "cart"
+        ],
+        "additionalProperties": false
+      },
+      "TurnEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "text_delta"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "tool_start"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "enum": [
+                      "search_restaurants",
+                      "get_menu",
+                      "add_to_cart",
+                      "view_cart",
+                      "preview_order",
+                      "place_order",
+                      "track_order",
+                      "cancel_order"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "tool_end"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "enum": [
+                      "search_restaurants",
+                      "get_menu",
+                      "add_to_cart",
+                      "view_cart",
+                      "preview_order",
+                      "place_order",
+                      "track_order",
+                      "cancel_order"
+                    ]
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "summary": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "name",
+                  "ok",
+                  "summary"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "options"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "option_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "restaurant": {
+                          "$ref": "#/components/schemas/Restaurant"
+                        },
+                        "dish": {
+                          "$ref": "#/components/schemas/Dish"
+                        }
+                      },
+                      "required": [
+                        "option_id",
+                        "restaurant",
+                        "dish"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "cart"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "cart": {
+                    "$ref": "#/components/schemas/Cart"
+                  }
+                },
+                "required": [
+                  "cart"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "question"
+                ]
+              },
+              "payload": {
+                "$ref": "#/components/schemas/Question"
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "order"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "$ref": "#/components/schemas/Order"
+                  }
+                },
+                "required": [
+                  "order"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "error"
+                ]
+              },
+              "payload": {
+                "$ref": "#/components/schemas/Error"
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "type": {
+                "enum": [
+                  "done"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "complete",
+                      "waiting",
+                      "failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "turn_id",
+              "seq",
+              "type",
+              "payload"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "OrderEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "enum": [
+                  "snapshot"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/Order"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "event": {
+                "enum": [
+                  "status"
+                ]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "order_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "status": {
+                    "enum": [
+                      "PLACED",
+                      "ACCEPTED",
+                      "PREPARING",
+                      "OUT_FOR_DELIVERY",
+                      "DELIVERED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "seq": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "order_id",
+                  "status",
+                  "seq",
+                  "occurred_at"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Proposal": {
+        "type": "object",
+        "properties": {
+          "intent": {
+            "enum": [
+              "DISCOVER",
+              "MENU",
+              "SELECT",
+              "ADD",
+              "SET",
+              "REMOVE",
+              "SWAP",
+              "CHECKOUT_REQUEST",
+              "TRACK",
+              "CANCEL_REQUEST",
+              "CLARIFY",
+              "UNSUPPORTED"
+            ]
+          },
+          "option_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "criteria": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "type": "string",
+                "minLength": 1
+              },
+              "max_price": {
+                "type": "number",
+                "minimum": 0,
+                "multipleOf": 0.01,
+                "maximum": 90071992547409.9
+              },
+              "min_rating": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 5
+              }
+            }
+          },
+          "restrictions": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "comparison": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_spans": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "intent"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "intent": {
+                  "enum": [
+                    "ADD",
+                    "SELECT",
+                    "SET",
+                    "REMOVE",
+                    "SWAP"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "source_spans"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "option_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "target"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "intent": {
+                  "const": "SET"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "quantity"
+              ]
+            }
+          },
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "quantity"
+                  ]
+                },
+                {
+                  "required": [
+                    "restrictions"
+                  ]
+                },
+                {
+                  "required": [
+                    "criteria"
+                  ]
+                },
+                {
+                  "required": [
+                    "comparison"
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "required": [
+                "source_spans"
+              ]
+            }
+          }
+        ]
+      },
+      "Token": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "authenticated": {
+            "const": true
+          }
+        },
+        "required": [
+          "authenticated"
+        ],
+        "additionalProperties": false
+      },
+      "Credential": {
+        "type": "object",
+        "properties": {
+          "credential_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "credential_id",
+          "token",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
+      "MenuBody": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "CancelBody": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewConversation": {
+        "type": "object",
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "conversation_id"
+        ],
+        "additionalProperties": false
+      },
+      "Displayed": {
+        "type": "object",
+        "properties": {
+          "displayed": {
+            "const": true
+          }
+        },
+        "required": [
+          "displayed"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "x-mcp": {
+    "endpoint": "/mcp",
+    "protocol": "2025-11-25",
+    "tools": [
+      {
+        "name": "search_restaurants",
+        "inputSchema": {
+          "$ref": "#/components/schemas/Search"
+        },
+        "outputSchema": {
+          "type": "object",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Results"
+            },
+            {
+              "$ref": "#/components/schemas/Error"
+            }
+          ]
+        }
+      },
+      {
+        "name": "get_menu",
+        "inputSchema": {
+          "$ref": "#/components/schemas/MenuQuery"
+        },
+        "outputSchema": {
+          "type": "object",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Menu"
+            },
+            {
+              "$ref": "#/components/schemas/Error"
+            }
+          ]
+        }
+      },
+      {
+        "name": "add_to_cart",
+        "inputSchema": {
+          "$ref": "#/components/schemas/Edit"
+        },
+        "outputSchema": {
+          "type": "object",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Cart"
+            },
+            {
+              "$ref": "#/components/schemas/Error"
+            }
+          ]
+        }
+      },
+      {
+        "name": "view_cart",
+        "inputSchema": {
+          "$ref": "#/components/schemas/Empty"
+        },
+        "outputSchema": {
+          "type": "object",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Cart"
+            },
+            {
+              "$ref": "#/components/schemas/Error"
+            }
+          ]
+        }
+      },
+      {
+        "name": "preview_order",
+        "inputSchema": {
+          "$ref": "#/components/schemas/Preview"
+        },
+        "outputSchema": {
+          "type": "object",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Quote"
+            },
+            {
+              "$ref": "#/components/schemas/Error"
+            }
+          ]
+        }
+      },
+      {
+        "name": "place_order",
+        "inputSchema": {
+          "$ref": "#/components/schemas/Place"
+        },
+        "outputSchema": {
+          "type": "object",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Decision"
+            },
+            {
+              "$ref": "#/components/schemas/Error"
+            }
+          ]
+        }
+      },
+      {
+        "name": "track_order",
+        "inputSchema": {
+          "$ref": "#/components/schemas/Track"
+        },
+        "outputSchema": {
+          "type": "object",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Order"
+            },
+            {
+              "$ref": "#/components/schemas/Error"
+            }
+          ]
+        }
+      },
+      {
+        "name": "cancel_order",
+        "inputSchema": {
+          "$ref": "#/components/schemas/Cancel"
+        },
+        "outputSchema": {
+          "type": "object",
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Cancelled"
+            },
+            {
+              "$ref": "#/components/schemas/Error"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
