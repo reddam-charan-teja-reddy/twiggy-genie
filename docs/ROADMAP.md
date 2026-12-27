@@ -4,7 +4,7 @@ Build a food ordering service that works through Genie and external MCP clients.
 
 ## Progress and deliverables
 
-Phases 0–17 complete and independently verified (`VERIFIED`). Cloud Run (`twiggy-genie-00007-b98`, `asia-southeast1`), Neon PostgreSQL `17.12`, Supabase Auth, unbilled `$0` Gemini Free Tier (`twiggy-genie-free-27`, `gemini-3.1-flash-lite` 40-case eval `33/40` / `0` violations), and `docs/WALKTHROUGH.md` are verified and audited in [REVIEWS.md](REVIEWS.md). See [WORK](WORK.md), [operations](OPERATIONS.md), [walkthrough](WALKTHROUGH.md), and [continuation prompt](NEXT-CHAT.md).
+Phases 0–17 complete and independently verified (`VERIFIED`). Cloud Run (`twiggy-genie-00008-9m4`, `asia-southeast1`), Neon PostgreSQL `17.12`, Supabase Auth + 1-click guest UI, unbilled `$0` Gemini Free Tier (`twiggy-genie-free-27`, `gemini-3.1-flash-lite` 40-case eval `33/40` / `0` violations), and `docs/WALKTHROUGH.md` are verified and audited in [REVIEWS.md](REVIEWS.md). See [WORK](WORK.md), [operations](OPERATIONS.md), [walkthrough](WALKTHROUGH.md), and [continuation prompt](NEXT-CHAT.md).
 
 | Phase | Focus | Evidence needed to finish |
 | --- | --- | --- |

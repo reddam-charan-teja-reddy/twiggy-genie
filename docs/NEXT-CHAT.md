@@ -31,7 +31,7 @@ To run live suites cleanly, load `.env` in an isolated step and run sequentially
 - **Active Baseline:** `F003` (`docs/baselines/F003.md`; `F001` & `F002` preserved immutably; `28/28` SHA-256 digests and `22/22` diagrams verified).
 - **Public GitHub Repo:** `https://github.com/reddam-charan-teja-reddy/twiggy-genie` (`main`).
 - **Live Cloud Run Service (`project-0e1550ca-a541-4456-b73`, `asia-southeast1`):**
-  - URL: `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (revision `twiggy-genie-00007-b98`, zero-cost `--min-instances=0 --max-instances=1`, `--no-invoker-iam-check`).
+  - URL: `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (revision `twiggy-genie-00008-9m4`, zero-cost `--min-instances=0 --max-instances=1`, `--no-invoker-iam-check`; supports Email/Password Supabase Auth + 1-click `Quick Demo Diner (1-click guest)` via `POST /api/v1/session/demo` + live Chromium verified).
   - `LIVE-DB`: Neon PostgreSQL `17.12` (`twiggy_genie`) verified (`live-postgres.test.ts` `2/2`, `live-drivers.test.ts` `LIVE-DB`).
   - `LIVE-MCP`: Remote `2025-11-25` MCP checkout + `Origin` `200`/`403` guard + HTTPS SSE verified (`GFE` reserves `/healthz` externally; use `GET /` and `POST /api/eval/token`).
   - `LIVE-GEMINI`: `$0` Free Tier `gemini-3.1-flash-lite` in unbilled GCP project `twiggy-genie-free-27` (`live-drivers.test.ts` `3/3`; Phase 16 40-case `scripts/eval-live.mjs`: `33/40` strict successes, `0` violations, `2.375` avg tools, `2110.55 ms` mean / `2887 ms` p95 latency, `20,792` in / `2,883` out tokens, `₹0` billed cost).

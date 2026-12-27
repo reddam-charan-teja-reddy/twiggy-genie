@@ -4,11 +4,14 @@ Order food through an external MCP assistant or Twiggy’s own streaming chat. B
 
 ## Phases 15–17 Deployed & Verified (`LIVE-DB`, `LIVE-MCP`, `LIVE-GEMINI` & 40-Case Live Eval)
 
-- **Live Cloud Run Deployment (`asia-southeast1`):** `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (revision `twiggy-genie-00007-b98`, `--min-instances=0 --max-instances=1`). See [operations guide](docs/OPERATIONS.md) and [walkthrough](docs/WALKTHROUGH.md).
+- **Live Cloud Run Deployment (`asia-southeast1`):** `https://twiggy-genie-3ksbsy2dlq-as.a.run.app` (revision `twiggy-genie-00008-9m4`, `--min-instances=0 --max-instances=1`). See [operations guide](docs/OPERATIONS.md) and [walkthrough](docs/WALKTHROUGH.md).
 - **Public GitHub Repository:** `https://github.com/reddam-charan-teja-reddy/twiggy-genie` (`main`; GitHub Actions CI run `52077022636` green on Node `24.22.1` & `26.15.1` at `fe7c515`, updated with Phases 15–17 release verification).
 - **Verified Live Drivers (`3/3` + `2/2`):** `LIVE-DB` (`Neon PostgreSQL 17.12` isolated `twiggy_genie` DB: `live-postgres.test.ts` `2/2` pass, `live-drivers.test.ts` `LIVE-DB` pass), `LIVE-MCP` (`live-drivers.test.ts` `LIVE-MCP` pass + remote MCP `2025-11-25` ₹343 checkout, `D0002`/`D0010` rejections, missing/replay rejection, HTTPS SSE order stream, `Origin` `200`/`403` guard), and `LIVE-GEMINI` (`live-drivers.test.ts` `LIVE-GEMINI` pass against `gemini-3.1-flash-lite` on unbilled `$0` Free Tier GCP project `twiggy-genie-free-27`). Supabase Auth endpoint (`https://ggkrwoqwjcjxblziyqfk.supabase.co`) verified against `SupabaseProviderVerifier` (`invalid.jwt` → `403` → `UNAUTHENTICATED`).
 
 ### Run and connect
+
+- **Web UI sign-in (`https://twiggy-genie-3ksbsy2dlq-as.a.run.app`):** Open the URL in a browser to sign up or sign in with Email & Password (Supabase Auth), or click **`Quick Demo Diner (1-click guest)`** (`POST /api/v1/session/demo`) for immediate 1-click onboarding, Genie chat (including Hinglish), checkout, and live tracking.
+- **External Cloud Run liveness note:** Google Frontend (GFE) reserves `/healthz` externally on `*.run.app` (returning a Cloud Run 404 externally while container `/healthz` returns `200` locally). Use `GET /` (`200 text/html`) and `POST /api/eval/token` (`200`, `Cache-Control: no-store`) to verify external Cloud Run health.
 
 Use Node 24.22.1. From the repository root run `npm ci --ignore-scripts`, `npm run build` and `npm start` with no cloud variables for a local memory server. Use http://127.0.0.1:3000 locally. For an external MCP client, POST JSON to `/api/eval/token` on the same origin with Content-Type application/json.
 

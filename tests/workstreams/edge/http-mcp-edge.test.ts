@@ -1302,4 +1302,45 @@ describe('TEDGE · Express 5 + MCP Streamable HTTP + SSE edge adapter', () => {
       releaseIncrementalGate?.();
     }
   });
+
+  it('exposes GET /api/v1/auth/config safely and issues isolated browser sessions via POST /api/v1/session/demo', async () => {
+    const cfgRes = await fetch(`${baseUrl}/api/v1/auth/config`);
+    expect(cfgRes.status).toBe(200);
+    const cfgBody = (await cfgRes.json()) as {
+      mode: string;
+      supabaseUrl: string | null;
+      supabaseAnonKey: string | null;
+      demoLoginEnabled: boolean;
+    };
+    expect(cfgBody.mode).toBe('local');
+    expect(cfgBody.supabaseUrl).toBeNull();
+    expect(cfgBody.supabaseAnonKey).toBeNull();
+    expect(cfgBody.demoLoginEnabled).toBe(true);
+
+    const evilOriginRes = await fetch(`${baseUrl}/api/v1/session/demo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example.com' },
+      body: JSON.stringify({})
+    });
+    expect(evilOriginRes.status).toBe(403);
+
+    const demo1 = await fetch(`${baseUrl}/api/v1/session/demo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    expect(demo1.status).toBe(200);
+    expect(demo1.headers.get('cache-control')).toBe('no-store');
+    const cookie1 = demo1.headers.get('set-cookie');
+    const csrf1 = demo1.headers.get('x-csrf-token');
+    expect(cookie1).toContain('HttpOnly');
+    expect(csrf1).toBeTruthy();
+
+    const profRes = await fetch(`${baseUrl}/api/v1/profile`, {
+      headers: { Cookie: cookie1!.split(';')[0]! }
+    });
+    expect(profRes.status).toBe(409);
+    const profBody = (await profRes.json()) as { error: { code: string } };
+    expect(profBody.error.code).toBe('PROFILE_REQUIRED');
+  });
 });

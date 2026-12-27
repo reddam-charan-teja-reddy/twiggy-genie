@@ -316,4 +316,60 @@ test.describe('TWEB · Live Browser E2E (desktop 1280px & mobile 320px)', () => 
       await app.close();
     }
   });
+
+  test('supports 1-click Quick Demo Diner login and Email/Password Supabase UI mode without overflowing', async ({
+    page
+  }) => {
+    const clock = new FakeClock('2026-12-27T12:00:00.000Z');
+    const app = createApplication({ clock });
+    await app.seedCatalogueFromDataset();
+    const server = app.createServer();
+    const addr = await server.start(0, '127.0.0.1');
+
+    try {
+      // 1. Verify Quick Demo Diner 1-click login -> onboarding -> Genie chat
+      await page.goto(addr.url, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: /Quick Demo Diner/i }).click();
+      await expect(page.getByText('Complete your profile')).toBeVisible({ timeout: 10000 });
+      await page.getByLabel('Address label').fill('Koramangala Judge');
+      await page.getByRole('button', { name: 'Save profile' }).click();
+      await expect(page.getByText('What would you like to eat?')).toBeVisible();
+      const overflowDemo = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(overflowDemo).toBe(false);
+
+      // Sign out back to login screen and reset storage cleanly
+      await page.getByRole('button', { name: 'Sign out' }).click();
+
+      // 2. Simulate production supabase auth config + token exchange -> signs in via Email & Password
+      await page.route('**/api/v1/auth/config', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            mode: 'supabase',
+            supabaseUrl: 'https://example-judge.supabase.co',
+            supabaseAnonKey: 'sb_publishable_demo_key',
+            demoLoginEnabled: true
+          })
+        });
+      });
+      await page.route('https://example-judge.supabase.co/auth/v1/token*', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ access_token: 'provider-jwt:supabase-ui-judge' })
+        });
+      });
+      await page.goto(addr.url, { waitUntil: 'networkidle' });
+      await page.getByLabel('Email').fill('judge@example.com');
+      await page.getByLabel('Password').fill('SecretPass123!');
+      await page.getByRole('button', { name: 'Sign in with email' }).click();
+      await expect(page.getByText('Complete your profile')).toBeVisible({ timeout: 10000 });
+    } finally {
+      await server.stop();
+      await app.close();
+    }
+  });
 });

@@ -54,6 +54,7 @@ export interface IdentityServiceDeps {
 export interface IdentityService extends IdentityPort {
   authenticateSession(sessionCookie: string): Promise<{ actor: Actor; csrfToken: string }>;
   revokeSession(actor: Actor): Promise<void>;
+  issueDemoSession(): Promise<{ sessionCookie: string; csrfToken: string }>;
   createGenieCredential(
     actor: Actor,
     conversationId: string
@@ -254,6 +255,80 @@ export function createIdentityService(deps: IdentityServiceDeps): IdentityServic
     audience: deps.config?.audience ?? 'twiggy'
   };
 
+  const createBrowserSessionForSubject = async (
+    issuer: string,
+    subject: string
+  ): Promise<{ sessionCookie: string; csrfToken: string }> => {
+    const rawSessionToken = ids.randomToken(32);
+    const csrfToken = ids.randomToken(16);
+    const credentialId = ids.nextId('cred');
+
+    const knownAccount = await db.read((tx) => tx.getAccountByIssuerSubject(issuer, subject));
+    const lockKeys = knownAccount
+      ? [`owner:${knownAccount.id}`, `provider:${issuer}:${subject}`]
+      : [`provider:${issuer}:${subject}`];
+
+    return db.withTransaction(lockKeys, async (tx) => {
+      const nowMs = clock.nowMs();
+      const nowIso = new Date(nowMs).toISOString();
+      const expiresAt = new Date(nowMs + config.sessionTtlMs).toISOString();
+
+      let account = await tx.getAccountByIssuerSubject(issuer, subject);
+      if (account) {
+        if (account.state !== 'ACTIVE') {
+          throw new DomainError('UNAUTHENTICATED', 'Account is disabled');
+        }
+      } else {
+        const owner = ids.nextId('member');
+        account = {
+          id: owner,
+          kind: 'MEMBER',
+          issuer,
+          subject,
+          state: 'ACTIVE',
+          purgeAfter: null,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+        await tx.insertAccount(account);
+
+        const pendingProfile: ProfileRecord = {
+          owner,
+          rev: 1,
+          onboarded: false,
+          diet: null,
+          allergens: [],
+          city: null,
+          addressLabel: null,
+          lat: null,
+          lng: null,
+          locationKind: 'UNSET',
+          defaultBudgetPaise: null,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+        await tx.upsertProfile(pendingProfile);
+      }
+
+      const credential: CredentialRecord = {
+        id: credentialId,
+        owner: account.id,
+        digest: sha256Hex(rawSessionToken),
+        audience: config.audience,
+        clientKind: 'BROWSER',
+        parentSessionId: null,
+        evalConversationId: null,
+        csrfToken,
+        expiresAt,
+        revokedAt: null,
+        createdAt: nowIso
+      };
+      await tx.insertCredential(credential);
+
+      return { sessionCookie: rawSessionToken, csrfToken };
+    });
+  };
+
   return {
     async issueEvaluation(profile: ProfileInput): Promise<TokenResponse> {
       const parsed = ProfileInputSchema.safeParse(profile);
@@ -419,74 +494,12 @@ export function createIdentityService(deps: IdentityServiceDeps): IdentityServic
       providerBearer: string
     ): Promise<{ sessionCookie: string; csrfToken: string }> {
       const { issuer, subject } = await providerVerifier.verify(providerBearer);
-      const rawSessionToken = ids.randomToken(32);
-      const csrfToken = ids.randomToken(16);
-      const credentialId = ids.nextId('cred');
+      return createBrowserSessionForSubject(issuer, subject);
+    },
 
-      const knownAccount = await db.read((tx) => tx.getAccountByIssuerSubject(issuer, subject));
-      const lockKeys = knownAccount
-        ? [`owner:${knownAccount.id}`, `provider:${issuer}:${subject}`]
-        : [`provider:${issuer}:${subject}`];
-
-      return db.withTransaction(lockKeys, async (tx) => {
-        const nowMs = clock.nowMs();
-        const nowIso = new Date(nowMs).toISOString();
-        const expiresAt = new Date(nowMs + config.sessionTtlMs).toISOString();
-
-        let account = await tx.getAccountByIssuerSubject(issuer, subject);
-        if (account) {
-          if (account.state !== 'ACTIVE') {
-            throw new DomainError('UNAUTHENTICATED', 'Account is disabled');
-          }
-        } else {
-          const owner = ids.nextId('member');
-          account = {
-            id: owner,
-            kind: 'MEMBER',
-            issuer,
-            subject,
-            state: 'ACTIVE',
-            purgeAfter: null,
-            createdAt: nowIso,
-            updatedAt: nowIso
-          };
-          await tx.insertAccount(account);
-
-          const pendingProfile: ProfileRecord = {
-            owner,
-            rev: 1,
-            onboarded: false,
-            diet: null,
-            allergens: [],
-            city: null,
-            addressLabel: null,
-            lat: null,
-            lng: null,
-            locationKind: 'UNSET',
-            defaultBudgetPaise: null,
-            createdAt: nowIso,
-            updatedAt: nowIso
-          };
-          await tx.upsertProfile(pendingProfile);
-        }
-
-        const credential: CredentialRecord = {
-          id: credentialId,
-          owner: account.id,
-          digest: sha256Hex(rawSessionToken),
-          audience: config.audience,
-          clientKind: 'BROWSER',
-          parentSessionId: null,
-          evalConversationId: null,
-          csrfToken,
-          expiresAt,
-          revokedAt: null,
-          createdAt: nowIso
-        };
-        await tx.insertCredential(credential);
-
-        return { sessionCookie: rawSessionToken, csrfToken };
-      });
+    async issueDemoSession(): Promise<{ sessionCookie: string; csrfToken: string }> {
+      const subject = `demo-${ids.nextId('user')}`;
+      return createBrowserSessionForSubject('twiggy:demo', subject);
     },
 
     async getProfile(actor: Actor): Promise<Profile> {

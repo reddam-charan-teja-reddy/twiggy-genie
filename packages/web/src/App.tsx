@@ -63,6 +63,11 @@ export function App(): React.ReactElement {
   const api = useMemo(() => new WebApiClient(), []);
 
   const [authPhase, setAuthPhase] = useState<'login' | 'onboarding' | 'ready'>('login');
+  const [authMode, setAuthMode] = useState<'local' | 'supabase'>('local');
+  const [supabaseConfig, setSupabaseConfig] = useState<{ url: string; anonKey: string } | null>(null);
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [emailAuthAction, setEmailAuthAction] = useState<'signin' | 'signup'>('signin');
   const [providerToken, setProviderToken] = useState('provider-jwt:diner-1');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [showProfileEdit, setShowProfileEdit] = useState(false);
@@ -254,9 +259,24 @@ export function App(): React.ReactElement {
     }
   };
 
-  // Recover existing browser session cookie + CSRF token on mount/reload
+  // Recover existing browser session cookie + load public auth mode on mount/reload
   useEffect(() => {
     let cancelled = false;
+    void api
+      .getAuthConfig()
+      .then((cfg) => {
+        if (cancelled) return;
+        setAuthMode(cfg.mode);
+        if (cfg.mode === 'supabase' && cfg.supabaseUrl && cfg.supabaseAnonKey) {
+          setSupabaseConfig({ url: cfg.supabaseUrl, anonKey: cfg.supabaseAnonKey });
+        } else {
+          setSupabaseConfig(null);
+        }
+      })
+      .catch(() => {
+        // Default safely to local token view if config endpoint unavailable
+      });
+
     void api.checkSession().then((authenticated) => {
       if (!cancelled && authenticated) {
         void loadAfterAuth();
@@ -276,6 +296,40 @@ export function App(): React.ReactElement {
       await loadAfterAuth();
     } catch (err) {
       setErrorAnnouncement(err instanceof Error ? err.message : 'Sign-in failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEmailLoginSubmit = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault();
+    if (!supabaseConfig) return;
+    setErrorAnnouncement('');
+    setBusy(true);
+    try {
+      await api.authenticateSupabaseEmail({
+        supabaseUrl: supabaseConfig.url,
+        supabaseAnonKey: supabaseConfig.anonKey,
+        email: emailInput.trim(),
+        password: passwordInput,
+        action: emailAuthAction
+      });
+      await loadAfterAuth();
+    } catch (err) {
+      setErrorAnnouncement(err instanceof Error ? err.message : 'Email authentication failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDemoLogin = async (): Promise<void> => {
+    setErrorAnnouncement('');
+    setBusy(true);
+    try {
+      await api.startDemoSession();
+      await loadAfterAuth();
+    } catch (err) {
+      setErrorAnnouncement(err instanceof Error ? err.message : 'Demo sign-in failed');
     } finally {
       setBusy(false);
     }
@@ -674,26 +728,118 @@ export function App(): React.ReactElement {
         </header>
         <section className="card" style={{ maxWidth: 480, margin: '24px auto', width: '100%' }}>
           <h1>Sign in to Twiggy Genie</h1>
-          <p>Use your account token to start an authenticated ordering session.</p>
+          <p>
+            {authMode === 'supabase'
+              ? 'Sign in or create an account, or enter immediately with a 1-click demo diner session.'
+              : 'Use your account token or start a 1-click demo diner session.'}
+          </p>
           {errorAnnouncement && (
             <div className="error-banner" role="alert">
               {errorAnnouncement}
             </div>
           )}
-          <form className="field-grid" onSubmit={(e) => void handleLoginSubmit(e)}>
-            <label className="field">
-              <span>Provider token</span>
-              <input
-                type="text"
-                value={providerToken}
-                onChange={(e) => setProviderToken(e.target.value)}
-                required
-              />
-            </label>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              Sign in
-            </button>
-          </form>
+          {authMode === 'supabase' && supabaseConfig ? (
+            <>
+              <form className="field-grid" onSubmit={(e) => void handleEmailLoginSubmit(e)}>
+                <label className="field">
+                  <span>Email</span>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Password</span>
+                  <input
+                    type="password"
+                    autoComplete={emailAuthAction === 'signup' ? 'new-password' : 'current-password'}
+                    minLength={6}
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    required
+                  />
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button type="submit" className="btn btn-primary" disabled={busy}>
+                    {emailAuthAction === 'signup' ? 'Create account' : 'Sign in with email'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() =>
+                      setEmailAuthAction((prev) => (prev === 'signin' ? 'signup' : 'signin'))
+                    }
+                  >
+                    {emailAuthAction === 'signup' ? 'Have an account? Sign in' : 'Create account'}
+                  </button>
+                </div>
+              </form>
+              <hr style={{ margin: '16px 0', border: 0, borderTop: '1px solid var(--border)' }} />
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ width: '100%' }}
+                disabled={busy}
+                onClick={() => void handleDemoLogin()}
+              >
+                Quick Demo Diner (1-click guest)
+              </button>
+              <details style={{ marginTop: 14 }}>
+                <summary style={{ cursor: 'pointer', fontSize: '0.9rem', color: 'var(--ink-muted)' }}>
+                  Developer / Provider token sign-in
+                </summary>
+                <form
+                  className="field-grid"
+                  style={{ marginTop: 10 }}
+                  onSubmit={(e) => void handleLoginSubmit(e)}
+                >
+                  <label className="field">
+                    <span>Provider token</span>
+                    <input
+                      type="text"
+                      value={providerToken}
+                      onChange={(e) => setProviderToken(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <button type="submit" className="btn" disabled={busy}>
+                    Sign in
+                  </button>
+                </form>
+              </details>
+            </>
+          ) : (
+            <>
+              <form className="field-grid" onSubmit={(e) => void handleLoginSubmit(e)}>
+                <label className="field">
+                  <span>Provider token</span>
+                  <input
+                    type="text"
+                    value={providerToken}
+                    onChange={(e) => setProviderToken(e.target.value)}
+                    required
+                  />
+                </label>
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  Sign in
+                </button>
+              </form>
+              <hr style={{ margin: '16px 0', border: 0, borderTop: '1px solid var(--border)' }} />
+              <button
+                type="button"
+                className="btn"
+                style={{ width: '100%' }}
+                disabled={busy}
+                onClick={() => void handleDemoLogin()}
+              >
+                Quick Demo Diner (1-click guest)
+              </button>
+            </>
+          )}
         </section>
       </main>
     );

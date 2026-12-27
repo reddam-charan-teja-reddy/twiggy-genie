@@ -170,7 +170,41 @@ export function createApiRouter(deps: RoutesDeps): Router {
     })
   );
 
-  // Session lifecycle
+  // Session lifecycle & public auth metadata
+  router.get(
+    '/api/v1/auth/config',
+    originGuard,
+    (_req: Request, res: Response) => {
+      const hasSupabase = Boolean(config.SUPABASE_URL && config.SUPABASE_ANON_KEY);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({
+        mode: hasSupabase ? 'supabase' : 'local',
+        supabaseUrl: hasSupabase ? config.SUPABASE_URL! : null,
+        supabaseAnonKey: hasSupabase ? config.SUPABASE_ANON_KEY! : null,
+        demoLoginEnabled: true
+      });
+    }
+  );
+
+  router.post(
+    '/api/v1/session/demo',
+    originGuard,
+    handleRoute(async (req, res, traceId) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      const decision = evalLimiter.consume(`ip:${hashIpForRateLimit(clientIp)}`);
+      if (!decision.allowed) {
+        sendRateLimitResponse(res, decision.retryAfterSec, traceId, logger);
+        return;
+      }
+      parseSchemaInput(EmptySchema, req.body ?? {});
+      const { sessionCookie, csrfToken } = await identityService.issueDemoSession();
+      res.setHeader('Set-Cookie', buildSessionSetCookieHeader(sessionCookie, config, req, false));
+      res.setHeader('X-CSRF-Token', csrfToken);
+      res.status(200).json({ authenticated: true });
+    })
+  );
+
   router.post(
     '/api/v1/session',
     originGuard,

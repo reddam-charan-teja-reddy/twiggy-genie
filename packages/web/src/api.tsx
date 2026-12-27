@@ -22,6 +22,13 @@ export class ApiClientError extends Error {
   }
 }
 
+export interface AuthConfig {
+  mode: 'supabase' | 'local';
+  supabaseUrl: string | null;
+  supabaseAnonKey: string | null;
+  demoLoginEnabled: boolean;
+}
+
 export class WebApiClient {
   private csrfToken = '';
 
@@ -71,6 +78,58 @@ export class WebApiClient {
       );
     }
     return data as T;
+  }
+
+  async getAuthConfig(): Promise<AuthConfig> {
+    return this.requestJson<AuthConfig>('GET', '/api/v1/auth/config');
+  }
+
+  async startDemoSession(): Promise<void> {
+    await this.requestJson('POST', '/api/v1/session/demo', {
+      body: {}
+    });
+  }
+
+  async authenticateSupabaseEmail(opts: {
+    supabaseUrl: string;
+    supabaseAnonKey: string;
+    email: string;
+    password: string;
+    action: 'signin' | 'signup';
+  }): Promise<void> {
+    const endpoint =
+      opts.action === 'signup'
+        ? `${opts.supabaseUrl.replace(/\/+$/, '')}/auth/v1/signup`
+        : `${opts.supabaseUrl.replace(/\/+$/, '')}/auth/v1/token?grant_type=password`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        apikey: opts.supabaseAnonKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ email: opts.email, password: opts.password })
+    });
+    const payload = (await res.json()) as {
+      access_token?: string;
+      error_description?: string;
+      msg?: string;
+      message?: string;
+    };
+    if (!res.ok) {
+      throw new ApiClientError(
+        'UNAUTHENTICATED',
+        payload.error_description ?? payload.msg ?? payload.message ?? `Auth failed (${res.status})`,
+        res.status
+      );
+    }
+    if (!payload.access_token) {
+      throw new ApiClientError(
+        'CONFIRMATION_REQUIRED',
+        'Account created — check your email to confirm before signing in, or use Quick Demo Diner below.',
+        401
+      );
+    }
+    await this.exchangeSession(payload.access_token);
   }
 
   async exchangeSession(providerToken: string): Promise<void> {
